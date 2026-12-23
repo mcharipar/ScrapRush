@@ -6,6 +6,13 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ![Scrap Rush combat](docs/robots.png)
 
+## Black Box replay
+
+On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
+
+- **Continue** restarts the current round at wave one with the same class and upgrades. Health, kills and points return to their round-start values. Older saves without a round-start record restart with full health and zero points and kills if you retry that round.
+- **End Run** keeps the final score and opens name entry if you made the top ten.
+
 ## Fuel crates and walker attacks
 
 Shoot red crates with glowing crosses to detonate their fuel once per round. The frame remains solid. Robots within 7 m take 12 damage. Keep at least 5 m away to avoid taking 14 damage yourself.

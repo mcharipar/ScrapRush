@@ -208,5 +208,26 @@ changePref(1);deviceList[0][2]=1;check(pickPad().buttons[1].pressed,'swap');chan
 deviceList[0][2]=0;deviceList[0][8]=which===0?0:1;deviceList[0][1]=which===1?1:which===2?2:3;activeKey='';controller(.016,pickPad())
 if(which===0||which===1){stop('PAUSED',true);settingsView(true)}
 if(which===2){build.shop=true;stock();showPanel('buy')}
-function snap(){draw();check(g.getError()===0,'gl');document.title='PASS '+signatures.size;requestAnimationFrame(snap)}
+if(which===3){
+ playing=true;paused=false;menu.style.display='none';board.hidden=true;settingsView(false)
+ build=fresh();build.rig=2;build.mods[26]=1;gun=2;wave=3;points=7230;kills=51;hp=62;bots=[];spawn()
+ let startHp=hp
+ draw();recordFrame();activeClock+=.6
+ points+=450;kills+=3;hp=0;lastDamage='WALKER MORTAR';loseSignal()
+ check(!playing&&!pending&&tape.length>=2,'replay freezes')
+ for(let i=0;i<40;i++)pad(2)
+ check(!loss.choice,'hold skip')
+ playTape(6);check(loss.choice,'replay ends')
+ loss.ready=0
+ for(let i=0;i<40;i++)pad(2)
+ check(loss&&loss.choice,'hold retry')
+ for(let i=0;i<32;i++)pad()
+ pad(2)
+ check(!loss&&playing&&wave===4&&stage===1&&hp===startHp&&kills===51&&points===7230&&countMod(26),'round rollback')
+ draw();recordFrame();activeClock+=1;points=34567;loseSignal();showLoss();loss.ready=0
+ finishLoss(1,false);check(pending&&pending[0]===34567&&!checkpoint,'cash out')
+ pending=null;$('entry').hidden=true;menu.style.display='none';playing=true
+ hp=0;lastDamage='WALKER MORTAR';loseSignal();showLoss()
+}
+function snap(){if(!loss)draw();check(g.getError()===0,'gl');document.title='PASS '+signatures.size;requestAnimationFrame(snap)}
 requestAnimationFrame(snap)
