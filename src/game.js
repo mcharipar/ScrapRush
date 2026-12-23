@@ -308,6 +308,7 @@ function harm(v,amount){
  if(v.boss)dispatchLine(5+bossTier())
  else if(combo===3||combo===5||combo===10)dispatchLine(combo===3?0:combo===5?1:2)
  if(combo===6)aside(6)
+ if(v.kind==='medic')aside(13)
  if(combo%3===0){points+=50;bonus=1.65;if(countMod(27))hp=min(maxhp(),hp+12)}
  points+=(v.boss?500:100)+min(5,combo-1)*25
  hp=min(maxhp(),hp+countMod(8))
@@ -334,7 +335,7 @@ function loadGun(){
  if(abs(progress-center)<=.078){
  refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
  note(640,.32,.13,'sine',1200);pulse(1)
- }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";noise(.32,900,.24)}
+ }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";aside(10);noise(.32,900,.24)}
 }
 function swap(n){if(!kit().includes(n)||n===gun)return;action();burstLeft=0;gun=n;reload=0;miss=false;kick=0;cd=max(.18,cd);if(!ammo[gun]&&reserve[gun])loadGun()}
 let points=0,saveTask=Promise.resolve(),board=$('board'),revision=Date.now()*100,checkpoint=null,historyRows=[]
@@ -1064,7 +1065,7 @@ function ignite(X,y,Z){
  if(H(x-a,eyeHeight()-1.5,z-b)<5&&dash<=2.34){
  if(hp>0)lastDamage='FUEL BLAST';hp-=14;red=.35;pulse(3);impactAngle=Math.atan2(a-x,b-z);indicator=.67
  }
- announceHit('FUEL BLAST')
+ announceHit('FUEL BLAST');aside(9)
 }
 function launchGrenade(){
  if(!playing||build.usedGL||hp<=0)return
@@ -1119,7 +1120,7 @@ function sniperBlink(v,dt){
  p.moved=true
  if(blinkValid(v,p.x,p.z)){
  sparks(v.x,v.y,v.z,9);v.x=p.x;v.z=p.z;v.stall=0;v.repath=0
- sparks(v.x,v.y,v.z,12)
+ sparks(v.x,v.y,v.z,12);if(H(x-v.x,z-v.z)<17)aside(12)
  }
  }
  if(p.t<=0){v.blink=null;v.blinkIn=4.8;v.cd=max(1.1,v.cd)}
@@ -1157,7 +1158,7 @@ function recordFrame(final=false){
 }
 const continueScore=5000
 function canRetry(){return !build.continued&&points>=continueScore}
-const radioLines=["Three down. You're doing the work of two interns.", "Five in a row! Don't tell payroll.", "Ten kills. They've cancelled your lunch break.", "Rook, you're leaking company property.", "Low health. Walk it off. Slowly.", "Boss down! Management is hiring.", "You just flattened middle management.", "That's the last boss. Clock out, Rook."],fatalLines=["Rook, the hound brought you back. Well, most of you.", "That sniper just took your employee photo. Closed casket.", "Fuel crates are red for a reason, Rook.", "Direct mortar hit. Your desk is now a parking space.", "A drone took your job. And your head.", "The medic killed you? That's a paperwork nightmare.", "That walker just promoted you to floor tile.", "Friendly reminder. Those bullets were not friendly.", "Your performance review was brutal. So was the shrapnel."]
+const radioLines=["Three down. That's a whole carpool. Who's driving now?", "Five in a row! Don't tell payroll.", "Ten kills. They've cancelled your lunch break.", "Rook, you're leaking company property.", "Low health. Walk it off. Slowly.", "Boss down! Management is hiring.", "You just flattened middle management.", "That's the last boss. Clock out, Rook."],fatalLines=["Rook, the hound brought you back. Well, most of you.", "That sniper just took your employee photo. Closed casket.", "Fuel crates are red for a reason, Rook.", "Direct mortar hit. Your desk is now a parking space.", "A drone took your job. And your head.", "The medic killed you? That's a paperwork nightmare.", "That walker just promoted you to floor tile.", "Friendly reminder. Those bullets were not friendly.", "Your performance review was brutal. So was the shrapnel."]
 const asides=["Perfect reload. Finally, some transferable skills.","You're out of ammo. Try a strongly worded letter.","Nice slide. That's coming out of the cleaning budget.","Grenade out. Someone's losing their security deposit.","We call that a team building exercise. For the survivors.","New round. Same pay. Let's keep it that way.","You just voided six warranties.","A second jump? Gravity's filed a complaint."]
 let asideReady=0,heard=new Set()
 function aside(id){
@@ -1187,6 +1188,33 @@ function nextCall(){
  }
  return lastCall=callBag.pop()
 }
+const fieldLines=["Oh, beautiful. They lined up like they were boarding a plane.", "Three confirmed. The fourth one's pretending to be a printer.", "I've seen this before. Next they send a guy with a bigger hat.", "That last one was two payments away from owning his legs.", "Well, there goes the office softball team.", "You got five! Hang on, I had money on four.", "Five in a row. My screen just asked if I'm a robot.", "Ten down. I think you're the boss fight now.", "Double digits, Rook. They're sending thoughts and spare parts.", "You have one good lung. Use your indoor voice.", "That red stuff? We need most of that inside you.", "Right in the core. That's where they keep the little guy.", "Oh, that was the expensive bit.", "A fuel explosion. Finally, some affordable heating.", "Rook, that reload was painful. And I only heard it.", "That was the practice magazine, right?", "They've got a sniper. Try looking less interesting.", "He teleported. Apparently the stairs are for poor people.", "You shot the medic. There goes my ride home."]
+// Samples 11–18 are the original radio bank, 40+ are the new takes.
+const radioPools={
+ 0:[11,40,41,42,43,44],1:[12,45,46],2:[13,47,48],3:[14,15,49,50],
+ 16:[51,52],17:[53],18:[54,55],19:[56],20:[57],21:[58]
+}
+const rotations=new Map()
+function pickLine(id){
+ const group=id===4?3:id,pool=radioPools[group]
+ let clip
+ if(!pool)clip=id<8?11+id:28+id-8
+ else{
+  let state=rotations.get(group)
+  if(!state){state={bag:[],last:-1};rotations.set(group,state)}
+  if(!state.bag.length){
+   state.bag=pool.slice()
+   for(let i=state.bag.length-1;i>0;i--){
+    const j=Math.floor(rand()*(i+1))
+    ;[state.bag[i],state.bag[j]]=[state.bag[j],state.bag[i]]
+   }
+   if(state.bag.length>1&&state.bag.at(-1)===state.last)state.bag.unshift(state.bag.pop())
+  }
+  clip=state.last=state.bag.pop()
+ }
+ const text=clip>=40?fieldLines[clip-40]:clip>=28?asides[clip-28]:radioLines[clip-11]
+ return {clip,text}
+}
 let queuedStreak=null,chatter=null,radioUntil=0,healthWarned=false,lastLow=3,lastFatal=-1
 function silenceRadio(){
  if(chatter?.voice)chatter.voice.stop()
@@ -1195,17 +1223,20 @@ function silenceRadio(){
 function dispatchLine(id){
  if(!playing||hp<=0)return
  if((id<5||id>=8)&&activeClock<radioUntil){
-  if((id===1||id===2)&&(!chatter||chatter.id<3))queuedStreak={id,until:activeClock+5.5}
+  if(id<=2&&(!chatter||chatter.id<3||chatter.id>=8)&&(!queuedStreak||queuedStreak.id<id))
+   queuedStreak={id,until:activeClock+5.9}
   return
  }
  queuedStreak=null
  silenceRadio()
- let voice=muted?null:sample(id<8?11+id:28+id-8,1.22)
- chatter={id,voice}
- radioUntil=activeClock+5.1
+ const {clip,text}=pickLine(id)
+ const voice=muted?null:sample(clip,1.22)
+ const duration=clips[clip]?.duration||5.6
+ chatter={id,voice,clip}
+ radioUntil=activeClock+max(5.1,duration+.15)
  const call=chatter
- $('comms').classList.toggle('hr',id===12);$('comms').textContent=id<8?radioLines[id]:asides[id-8];$('comms').hidden=false
- setTimeout(()=>{if(chatter===call)silenceRadio()},id<8?4900:5500)
+ $('comms').classList.toggle('hr',id===12||clip===11);$('comms').textContent=text;$('comms').hidden=false
+ setTimeout(()=>{if(chatter===call)silenceRadio()},duration*1000)
 }
 function deathCall(source){
  let id=({HOUND:0,SNIPER:1,'FUEL BLAST':2,'WALKER MORTAR':3,DRONE:4,MEDIC:5,WALKER:6,TROOPER:7,'SHOCKWAVE':8})[source]
@@ -1579,6 +1610,7 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  let core=coreHit(v,a,b)
  if(core){announceHit('CORE HIT  /  2×');sparks(X,y,Z,9)}
  harm(v,(countMod(28)&&v.h<v.full*.5?1.5:1)*(core?2:1)*damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
+ if(core)aside(8)
  if(evolved(gun)&&(!burstLeft||gun!==0)&&!evoHits.has(v)){
  evoHits.add(v);evolveHit(v,gun)
  }
@@ -1672,7 +1704,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  if(v.kind==='sniper'){
  if(hidden){v.cd=max(.65,v.cd);v.lock=null}
  else if(v.cd<.68&&(!v.lock||v.cd>.18)){
- if(!v.lock)note(1030,.14,.04,'triangle',1540)
+ if(!v.lock){note(1030,.14,.04,'triangle',1540);aside(11)}
  let ahead=min(.25,D/47)*.67
  v.lock=[x+clamp((x-ox)/dt,-7,7)*ahead,z+clamp((z-oz)/dt,-7,7)*ahead,eyeHeight()]
  }}

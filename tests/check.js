@@ -2,7 +2,20 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
-check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length,'every call has audio')
+check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length,'every call has audio')
+for(let [key,pool] of Object.entries(radioPools)){
+ let previous=-1
+ for(let pass=0;pass<20;pass++){
+  let heardClips=new Set()
+  for(let i=0;i<pool.length;i++){
+   let {clip,text}=pickLine(Number(key))
+   check(text&&AUDIO[clip]&&pool.includes(clip),'voiced subtitle '+key)
+   check(pool.length===1||clip!==previous,'repeat at boundary '+key)
+   heardClips.add(clip);previous=clip
+  }
+  check(heardClips.size===pool.length,'full quip rotation '+key)
+ }
+}
 for(let k=0;k<12;k++){
  let previous=lastCall,cycle=calls.map(()=>nextCall())
  check(cycle[0]!==previous&&new Set(cycle).size===calls.length,'radio shuffle')
