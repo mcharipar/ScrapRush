@@ -743,9 +743,9 @@ if(depthOnly>.5){gl_Position=vec4(sunUV*2.-1.,1.);rgb=vec3(0.);return;}
 float rim=pow(max(0.,1.-abs(dot(normalize(p),norm))),3.);float l=.59+.47*dot(norm,normalize(vec3(-.45,.8,.35)));rgb=mix(col*mix(l,1.25,light)+vec3(.16,.23,.29)*rim+vec3(.42,.34,.24)*pow(max(0.,dot(reflect(normalize(p),norm),normalize(vec3(-.6,.75,-.3)))),18.),vec3(.63,.54,.49),smoothstep(14.,83.,length(p))*.87);}`)
 shader(g.FRAGMENT_SHADER,`precision highp float;
 varying vec3 world,norm,rgb;
-uniform sampler2D grit,shadowTex,monsters,metalMap,skyMap;
+uniform sampler2D grit,shadowTex,monsters,metalMap,skyMap,wallMap;
 uniform vec4 flare;
-uniform float finish,metalMapReady,skyMapReady;
+uniform float finish,metalMapReady,skyMapReady,wallMapReady;
 vec3 panel(vec2 tile,vec2 p){
  return texture2D(metalMap,.5*(tile+.017+.966*clamp(p,0.,1.))).rgb;
 }
@@ -812,7 +812,11 @@ void main(){
  vec3 color=rgb*(.8+.24*rough+.15*fine);
  if(metalMapReady>.5&&light<.5){
  vec2 plane=abs(n.y)>.65?localP.xz:vec2(abs(n.x)>.65?localP.z:localP.x,-localP.y);
- if(finish>1.5){
+ if(finish>2.5&&wallMapReady>.5){
+ vec2 tile=finish<3.5?vec2(0.):finish<4.5?vec2(1.,0.):finish<5.5?vec2(0.,1.):vec2(1.);
+ vec3 wall=texture2D(wallMap,.5*(tile+.5+plane*.991)).rgb;
+ color=wall*(.97+.22*rgb)+wall*wall*.22;
+ }else if(finish>1.5){
  vec3 cargo=panel(vec2(1.,0.),plane+.5);
  color=cargo*(.37+rgb*1.32);
  }else if(finish>.5){
@@ -871,11 +875,25 @@ void main(){
  float edge=pow(1.-clamp(abs(dot(n,V)),0.,1.),3.);
  vec3 halfVec=normalize(V+normalize(vec3(.4,.72,.35)));
  float shine=pow(max(0.,dot(n,halfVec)),24.);
- if(armor>.5||heldGun>.5)color+=edge*vec3(.19,.32,.39)+shine*.36;
+ if(armor>.5||heldGun>.5){
+ vec3 R=reflect(-V,n);
+ float band=pow(max(0.,1.-abs(R.y-.19)),14.);
+ color+=edge*vec3(.18,.31,.4)+shine*.28;
+ color+=neon*band*(.09+.24*rough)+vec3(.15,.22,.28)*smoothstep(.68,.94,R.y);
+ color*=.8+.2*smoothstep(-.85,.25,n.y);
+ }
  if(world.y<.1&&n.y>.7&&heldGun<.5){
  float stripes=abs(abs(world.x)-3.3);
  color+=neon*(.24/(1.+stripes*stripes*3.))*(.4+rough);
  color+=edge*neon*.16+shine*.18;
+ // Broken sky reflections on wet concrete and spill from the furnace trenches.
+ vec3 reflected=reflect(-V,n);
+ float water=smoothstep(.42,.63,texture2D(grit,world.xz*.046).r+.085*fine);
+ vec2 suv=vec2(fract(.5+atan(reflected.x,reflected.z)/6.2831853+region*.157),.67-.84*asin(clamp(reflected.y,0.,1.)));
+ vec3 reflection=texture2D(skyMap,suv+.016*(fine-.5),2.).rgb;
+ color=mix(color,reflection*(zone<.5?vec3(1.):vec3(.46,.79,1.35)),skyMapReady*water*(.12+.48*edge));
+ vec2 lane=max(abs(abs(world.xz)-vec2(4.65,10.))-vec2(.47,3.45),0.);
+ color+=neon*.51/(1.+dot(lane,lane)*3.2);
  }
  color+=neon*.13*max(0.,dot(n,normalize(vec3(-.48,.13,-.75))));
  }
@@ -1027,7 +1045,7 @@ function bone(p,q,w,d,col,mesh=6,lit=0){
  box((p[0]+q[0])/2,(p[1]+q[1])/2,(p[2]+q[2])/2,w,len,d,col,0,lit,mesh)
  g.uniform1f(customLoc,0)
 }
-g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array(data),g.STATIC_DRAW)
+const geometry=g.createBuffer();g.bindBuffer(g.ARRAY_BUFFER,geometry);g.bufferData(g.ARRAY_BUFFER,new Float32Array(data),g.STATIC_DRAW)
 for(let [i,k] of ['a','n'].entries()){let l=g.getAttribLocation(pg,k);g.enableVertexAttribArray(l);g.vertexAttribPointer(l,3,g.FLOAT,false,24,i*12)}
 let u={};for(let k of 'pos dim eye col cam rot aspect light fov'.split(' '))u[k]=g.getUniformLocation(pg,k)
 function box(x,y,z,w,h,d,color,r=0,l=0,mesh=0){g.uniform3f(u.pos,x,y,z);g.uniform3f(u.dim,w,h,d);g.uniform3f(u.col,(color>>16)/255,(color>>8&255)/255,(color&255)/255);g.uniform2f(u.rot,C(r),S(r));g.uniform1f(u.light,l);if(mesh>=6){g.drawArrays(g.TRIANGLES,...surfaces[mesh-6]);return}g.drawArrays(g.TRIANGLES,mesh===5?rangeStart:mesh===4?hull:mesh===3?tube:mesh===2?36+sphereCount:mesh?36:0,mesh===5?rangeCount:mesh===4?rangeStart-hull:mesh===3?240:mesh===2?27:mesh?sphereCount:36)}
@@ -1105,6 +1123,7 @@ function sceneArt(unit,name,src,h){
  }
  image.src='data:image/png;base64,'+src
 }
+sceneArt(5,'wallMap','__facades__',2048)
 sceneArt(3,'metalMap','__materials__',2048)
 sceneArt(4,'skyMap','__horizon__',1024)
 let W,Y,detail=true
@@ -1226,7 +1245,7 @@ const asides=["Perfect reload. Finally, some transferable skills.","You're out o
 let asideReady=0,heard=new Set()
 function aside(id){
  if(!playing||hp<=maxhp()*.25||chatter||queuedStreak||activeClock<radioUntil||activeClock<asideReady||heard.has(id))return
- heard.add(id);asideReady=activeClock+14
+ heard.add(id);asideReady=activeClock+10
  dispatchLine(id+8)
 }
 const calls=[
@@ -1255,7 +1274,13 @@ const fieldLines=["Oh, beautiful. They lined up like they were boarding a plane.
 // Samples 11–18 are the original radio bank, 40+ are the new takes.
 fieldLines.push("Three down. You're doing the work of two interns.")
 const replies=[["Then where's my second paycheck?","I get paid by the bullet.","I'm bleeding on company time.","Dock it from my pension."],["Good. They can carry the door.","I knocked. Nobody answered.","You should see the door.","Send me a bigger one!"],["Both of them quit. I checked.","I turned them off. Skip step two.","Plug the leak with my warranty.","Relax. I kept the receipt."],["Which one gets the dental plan?","They stood very still.","Still got my good eye.","You wanted it alive?"]]
+const retorts=[["Put that on my résumé.","Dear bullets, please come back.","That floor was filthy anyway.","I never got my deposit back.","I was counting the wrong holes.","Tell him to take a number."],["I can do it with my teeth.","Can I throw the gun?","That's how I mop.","That was my downstairs neighbor.","The spring bit me!","Come down here and say that!"],["I fixed it while it was running.","Have you tried printing more?","I just calibrated my knees.","That one's a factory reset.","Who installed this thing backwards?","I see the little red pixel."],["Don't sound so surprised.","One stamp. One kill.","I dropped a contact lens.","Subtle enough for you?","Delete that footage.","Finally. Someone with standards."]]
+retorts.forEach((row,r)=>replies[r].push(...row))
+function replySample(r,k){return k<4?60+r*4+k:76+r*6+k-4}
 function replyIndex(clip){
+ if(clip>=28&&clip<=31)return clip-24
+ if(clip===54||clip===55)return 8
+ if(clip===56)return 9
  if(clip===59)return 0
  if([11,12,40,41,42,43,44,45,46,47,48].includes(clip))return 1
  if([14,15,49,50].includes(clip))return 2
@@ -1314,8 +1339,8 @@ function dispatchLine(id){
   if(chatter!==call)return
   if(k<0||!playing||paused||hp<=0||build.rig!==rig||queuedStreak||
      (k!==0&&(activeClock<replyAfter||lastReply===k)))return silenceRadio()
-  lastReply=k;replyAfter=activeClock+14
-  const index=60+rig*4+k,seconds=clips[index]?.duration||2.6
+  lastReply=k;replyAfter=activeClock+10
+  const index=replySample(rig,k),seconds=clips[index]?.duration||2.6
   call.reply=true;call.voice=muted?null:sample(index,1.12)
   const el=$('comms')
   el.dataset.reply=rigs[rig][0];el.style.setProperty('--speaker',rigs[rig][6])
@@ -1852,6 +1877,73 @@ function optic(){
  c.fillStyle='#04131bd9';c.fillRect(-45,-R*.79-13,90,18);c.fillStyle='#bdfaff';c.textAlign='center';c.font='bold 12px monospace';c.fillText(gun===3?'LANCE  5×':'ARC-9    3×',0,-R*.79)
  c.restore()
 }
+// Resolve the antialiased scene before the HUD, then blur highlights at quarter resolution.
+function makeOptics(){
+ const program=g.createProgram(),attribute=g.getAttribLocation(pg,'a')
+ function compile(type,source){
+  const shader=g.createShader(type)
+  g.shaderSource(shader,source);g.compileShader(shader)
+  if(!g.getShaderParameter(shader,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(shader))
+  g.attachShader(program,shader)
+ }
+ compile(g.VERTEX_SHADER,`attribute vec2 p; varying vec2 uv;
+ void main(){gl_Position=vec4(p,0.,1.);uv=p*.5+.5;}`)
+ compile(g.FRAGMENT_SHADER,`precision mediump float;
+ varying vec2 uv;
+ uniform sampler2D frame,glow;
+ uniform vec2 stepUV;
+ uniform float pass;
+ void main(){
+ vec3 base=texture2D(frame,uv).rgb;
+ vec3 crossMean=(texture2D(frame,uv+vec2(stepUV.x,0.)).rgb+texture2D(frame,uv-vec2(stepUV.x,0.)).rgb+
+ texture2D(frame,uv+vec2(0.,stepUV.y)).rgb+texture2D(frame,uv-vec2(0.,stepUV.y)).rgb)*.25;
+ if(pass<.5){
+ vec3 l=mix(base,crossMean,.7);
+ gl_FragColor=vec4(l*smoothstep(.66,.98,max(l.r,max(l.g,l.b))),1.);return;
+ }
+ vec3 halo=texture2D(glow,uv).rgb*.2;
+ for(int i=0;i<8;i++){
+ float a=float(i)*.785398;
+ vec2 d=vec2(cos(a),sin(a))*stepUV;
+ halo+=texture2D(glow,uv+d*5.).rgb*.061+texture2D(glow,uv+d*13.).rgb*.039;
+ }
+ vec2 q=uv-.5;
+ vec3 col=base+clamp((base-crossMean)*.31,-.048,.048);
+ col+=halo*.46*(1.-col*.72);
+ gl_FragColor=vec4(col*(1.-.48*dot(q,q)),1.);
+ }`)
+ g.bindAttribLocation(program,attribute,'p');g.linkProgram(program)
+ if(!g.getProgramParameter(program,g.LINK_STATUS))throw Error(g.getProgramInfoLog(program))
+ const quad=g.createBuffer(),target=g.createFramebuffer(),textures=[g.createTexture(),g.createTexture()]
+ g.bindBuffer(g.ARRAY_BUFFER,quad);g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW)
+ g.bindBuffer(g.ARRAY_BUFFER,geometry)
+ const loc=name=>g.getUniformLocation(program,name),pass=loc('pass'),step=loc('stepUV')
+ g.useProgram(program);g.uniform1i(loc('frame'),6);g.uniform1i(loc('glow'),7);g.useProgram(pg)
+ let width=0,height=0
+ return function(){
+  const w=cv.width,h=cv.height,u=Math.max(1,w>>2),v=Math.max(1,h>>2)
+  if(width!==w||height!==h){
+   width=w;height=h
+   textures.forEach((t,i)=>{
+    g.activeTexture(g.TEXTURE6+i);g.bindTexture(g.TEXTURE_2D,t)
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,i?u:w,i?v:h,0,g.RGBA,g.UNSIGNED_BYTE,null)
+    g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR)
+    for(let a of [g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,a,g.CLAMP_TO_EDGE)
+   })
+  }
+  g.activeTexture(g.TEXTURE6);g.copyTexSubImage2D(g.TEXTURE_2D,0,0,0,0,0,w,h)
+  g.disable(g.DEPTH_TEST);g.useProgram(program)
+  g.bindBuffer(g.ARRAY_BUFFER,quad);g.vertexAttribPointer(attribute,2,g.FLOAT,false,0,0)
+  g.activeTexture(g.TEXTURE7);g.bindTexture(g.TEXTURE_2D,textures[0])
+  g.bindFramebuffer(g.FRAMEBUFFER,target);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,textures[1],0)
+  g.viewport(0,0,u,v);g.uniform2f(step,1.3/w,1.3/h);g.uniform1f(pass,0);g.drawArrays(g.TRIANGLES,0,3)
+  g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,textures[1])
+  g.viewport(0,0,w,h);g.uniform2f(step,1/w,1/h);g.uniform1f(pass,1);g.drawArrays(g.TRIANGLES,0,3)
+  g.activeTexture(g.TEXTURE0);g.useProgram(pg);g.enable(g.DEPTH_TEST)
+  g.bindBuffer(g.ARRAY_BUFFER,geometry);g.vertexAttribPointer(attribute,3,g.FLOAT,false,24,0)
+ }
+}
+const optics=makeOptics()
 function draw(){
  g.uniform1f(zoneLoc,sector);g.uniform1f(heldLoc,0);g.uniform1f(flareLoc,playing?max(0,flash)*9:0)
  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,tex)
@@ -1859,6 +1951,7 @@ function draw(){
  scene(true)
  g.bindFramebuffer(g.FRAMEBUFFER,null);g.bindTexture(g.TEXTURE_2D,sm);g.activeTexture(g.TEXTURE0);g.viewport(0,0,cv.width,cv.height);g.clearColor(0,0,0,0);g.uniform1f(depthLoc,0)
  scene(false)
+ if(detail)optics()
 }
 function landmark(time){
  const ink=0x182333,steel=0x495365,hot=[0xff7b21,0xff3814,0x66ddff,0xffdc94,0xff2c96,0x75ffde][arena]
@@ -1988,7 +2081,9 @@ else box(q.x,q.y,q.z,.14,.095,.17,q.t>.42?0xf88423:0x3f444a,q.t*12,q.t>.42?1:0,4
 for(let [a,b,w,d,h] of decks){
  if(!playing&&!paused&&b<0)continue
  let neon=h>4?0xff8d12:0x30f2de
- box(a,h-.12,b,w,.24,d,0x483934)
+ g.uniform1f(finish,2)
+ box(a,h-.12,b,w,.24,d,0x797982)
+ g.uniform1f(finish,0)
  for(let n of [-1,1]){
  box(a+n*w*.32,h-.21,b,.18,.1,d,0x1f1816)
  box(a,h-.21,b+n*d*.32,w,.1,.18,0x1f1816)}
@@ -2010,7 +2105,9 @@ for(let [a,b,w,d,h] of decks){
  box(X,h/2,-29,2.8,h,2.8,0x49373a)
  for(let j=0;j<5;j++)box(X,h-.4-j*1.33,-29,2.96,.49,2.96,j%2?0xe46428:0x231f24)
  box(X,h+.23,-29,1.2,.52,1.2,0xff3d13,0,1)}
- box(8,4,-27,13,8,5,0x392f36)
+ g.uniform1f(finish,4+sector)
+ box(8,4,-27,13,8,5,0x392f36,Math.PI)
+ g.uniform1f(finish,0)
  box(8,10,-26,12,3.95,.49,0x281725)
  for(let u of [-1,1]){
  box(8,10+u*1.87,-25.7,11.8,.081,.09,0x55eaeb,0,1)
@@ -2019,7 +2116,7 @@ for(let [a,b,w,d,h] of decks){
  if(!depth)for(let l=0;l<4;l++)for(let j=0;j<7;j++)for(let k=0;k<5;k++){
  if(marquees[l][j]&(16>>k))box(12.94-(l*7+k)*.38,11.29-j*.43,-25.67,.312,.357,.15,l===2?0xffb838:0xff2652,0,1)
  }
- for(let i=0;i<6;i++)box(3+i*2,6,-24.4,1.1,1.86,.12,0xff9138,0,1)
+
  continue}
  let gate=side*24.4,neon=[0xff4811,0x49faff,0xff2776][sector]
  // Foundry skull, split jaw and exhaust horns above the north airlock
@@ -2036,20 +2133,37 @@ for(let [a,b,w,d,h] of decks){
  bone([a*.24,9.93,22.83],[a*2.93,10.93,23.1],.8,.89,ivory,8)
  bone([a*2.16,10.4,24.3],[a*4.1,11.6,24.4],1.6,1.4,crust,6)
  bone([a*4.1,11.45,24.4],[a*4.86,14.5,24.55],.89,.91,ivory,6)
- box(a*7,6,26,3,12,4,iron)
- for(let k=0;k<5;k++)box(a*7,3+k*1.65,23.85,2.1,.59,.25,neon,0,1)
+ // Recessed facade bays, service pipes and buttresses.
+ const bay=4+sector
  for(let k=0;k<3;k++){
- let t=12.5+k*.44
- box(a*7,t,26,1.04-k*.17,2+.5*S(k+tick*14),1.05, k?0xff6324:0xffde6a,0,1,2)}
- for(let k=0;k<4;k++){
- let X=a*(10+k*3.2),height=7+4*S(k*6.9+arena)+k
- box(X,height/2,26,3,height,5,0x35242b)
- box(X,height,26,3.1,.35,5.1,0x876353)
- for(let row=0;row<3;row++)box(X,height-1.5-row*1.5,23.48,1.55,.55,.1,row===1?0x121015:neon,0,1)
+  const X=a*(7.7+5.6*k),height=12.5+2.1*S(k*4+arena+a)
+  const stack=k===1||sector===1
+  g.uniform1f(finish,stack?0:bay)
+  box(X,height/2,26.7,5.62,height,5,iron)
+  g.uniform1f(finish,0)
+  if(stack){
+   for(let n of [-1,0,1]){
+    const H=height+1.1+n*.69
+    box(X+n*1.28,H/2,24.15,1.14,H,1.13,crust,0,0,10)
+    for(let j of [.37,.79,.96])box(X+n*1.28,H*j,24.15,1.27,.21,1.27,iron,0,0,10)
+    box(X+n*1.28,H,24.15,1.17,.13,1.17,neon,0,1,10)
+   }
+  }else{
+   for(let level of [.29,.77]){
+    box(X,height*level,24.06,5.5,.22,.79,iron)
+    for(let h of [.32,.67])box(X,height*level+h,23.72,5.45,.058,.057,ivory)
+    for(let b of [-2,0,2])box(X+b,height*level+.35,23.72,.078,.71,.078,iron)
+   }
+  }
+  box(X,height,26.7,5.84,.31,5.42,0x29313b)
+  box(X+a*2.65,height*.46,24.04,.51,height*.95,.65,0x3d434b,0,0,10)
+  for(let h of [1.4,4.6,8.1])box(X+a*2.65,h,24.04,.65,.28,.78,0x171f28,0,0,10)
+  bone([X+a*2.65,height*.8,24.04],[X+a*1.2,height,24.04],.34,.34,crust,10)
  }
  }
- box(0,3.6,gate,10,7.2,.9,0x271b1c)
- for(let k=-4;k<=4;k++)box(0,3.4+k*.6,gate-.52*side,8,.51,.18,0x59483e)
+ g.uniform1f(finish,sector===0?3:4+sector)
+ box(0,3.55,gate-.3,9.7,7.1,.88,0x484955)
+ g.uniform1f(finish,0)
  for(let u of [-1,1]){
  box(4.25*u,3.8,gate-.57*side,1.2,7.6,1.2,0x302624)
  box(4.25*u,4.5,gate-1.2*side,.22,4,.13,neon,0,1)

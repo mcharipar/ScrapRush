@@ -8,7 +8,7 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ## Black Box replay
 
-Dispatch calls you **Rook** over the radio. The game includes 36 in-combat radio quips, nine cause-specific death calls and ten shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate. Three-kill streaks rotate through seven lines, including the two interns. Each class has four voiced replies to Dispatch covering that joke, streaks, injuries and expensive damage. Five- and ten-kill streaks each have three. Dispatch also reacts to missed reloads, sniper locks and teleports, fuel explosions, core hits and medic kills. Boss calls take priority.
+Dispatch calls you **Rook** over the radio. The game includes 36 in-combat radio quips, nine cause-specific death calls and ten shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate. Three-kill streaks rotate through seven lines, including the two interns. Each class has ten voiced replies to Dispatch covering that joke, streaks, injuries and expensive damage, plus reloads, empty magazines, slides, grenades and sniper locks. High detail adds bloom and a sharper final image. Choose Fast in Settings for lower GPU load. Five- and ten-kill streaks each have three. Dispatch also reacts to missed reloads, sniper locks and teleports, fuel explosions, core hits and medic kills. Boss calls take priority.
 
 On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
 

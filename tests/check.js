@@ -4,7 +4,9 @@ function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
 check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length,'every call has audio')
 check(radioPools[0].includes(59)&&fieldLines[19].includes('interns'),'interns restored')
-for(let r=0;r<4;r++)for(let k=0;k<4;k++)check(replies[r][k]&&AUDIO[60+r*4+k],'class response')
+for(let r=0;r<4;r++)for(let k=0;k<10;k++)check(replies[r][k]&&AUDIO[replySample(r,k)],'class response')
+check(new Set(replies.flatMap((row,r)=>row.map((_,k)=>replySample(r,k)))).size===40,'unique reply samples')
+;[28,29,30,31,54,56].forEach((clip,k)=>check(replyIndex(clip)===k+4,'event mapping'))
 for(let [key,pool] of Object.entries(radioPools)){
  let previous=-1
  for(let pass=0;pass<20;pass++){
@@ -42,6 +44,11 @@ for(let m=0;m<4;m++){
    silenceRadio();queue.shift()()
    check(!chatter&&$('comms').hidden,'no stale speech')
   }finally{window.setTimeout=timer;radioUntil=0;rotations.clear()}
+ }
+ if(m===which){
+  $('quality').click();check(!detail,'fast mode');draw()
+  $('quality').click();check(detail,'high mode');draw()
+  check(g.getError()===g.NO_ERROR,'quality switch rendering')
  }
  if(m===0){
 
