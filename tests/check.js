@@ -149,6 +149,15 @@ nativePad=sony('DualSense HID 1',[0,0,0,0],2);pp=pickPad();check(pp.buttons[0].p
 nativePad=null;deviceList=[[4,3,0,0,0,0,0,0,0]];pp=pickPad()
 check(style===3&&padTarget===4,'pro2')
 for(let i=0;i<16;i++){deviceList[0][2]=1<<i;pp=pickPad();check(pp.buttons[i].pressed,'index '+i)}
+for(let mode=0;mode<4;mode++){
+ family=mode;profilePrefs[mode]=[0,false];updateLabels()
+ check(document.querySelectorAll('#diagram [data-key]').length===11,'diagram')
+ check($('diagram').textContent.includes(['✕','A','B','B'][mode]+'   DASH'),'dash prompt')
+ profilePrefs[mode][1]=true;updateLabels()
+ check(label('✕')===glyphs[mode][1],'swap prompt')
+ profilePrefs[mode][1]=false
+}
+family=deviceList[0][1];updateLabels()
 changePref(1);deviceList[0][2]=1;check(pickPad().buttons[1].pressed,'swap');changePref(1)
 deviceList[0][2]=0;deviceList[0][8]=which===0?0:1;deviceList[0][1]=which===1?1:which===2?2:3;activeKey='';controller(.016,pickPad())
 if(which===0||which===1){stop('PAUSED',true);settingsView(true)}

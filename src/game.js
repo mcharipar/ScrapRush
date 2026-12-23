@@ -391,14 +391,41 @@ const glyphs=[
 let family=0,style=0,activeKey='',padTarget=-1,deviceList=[],profilePrefs={},prevBits={},lastDriver='',webMotor=null,webHit=0
 try{profilePrefs=JSON.parse(hosted?'__PAD_PREFS__':localStorage.scrapPads||'{}')}catch{}
 function pref(){return profilePrefs[family]||[0,false]}
+function physical(i){return i<4&&pref()[1]?i^1:i}
+function buttonName(i){return glyphs[style][physical(i)]}
+function drawGuide(){
+ const g=glyphs[style],offset=style===1||style===2
+ const text=(x,y,s,color='#ffeccc',size=19)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="${size}">${s}</text>`
+ const key=(x,y,i,r=19,name=g[i])=>`<circle data-key="${physical(i)}" cx="${x}" cy="${y}" r="${r}" fill="#17161b" stroke="#96816c" stroke-width="2"/>`+text(x,y+6,name,'#fff',name.length>3?13:18)
+ const action=(x,y,i,s)=>text(x,y,buttonName(i)+'   '+s,'#ffbf59')
+ const dx=offset?195:109,dy=offset?281:215
+ $('diagram').innerHTML=`<svg viewBox="0 0 560 524" role="img" aria-label="Controller bindings">
+ ${text(280,41,['DUALSENSE','XBOX','SWITCH PRO','8BITDO'][style]+'   /   CONTROLS','#ffae42',26)}
+ ${action(135,84,6,'AIM')}${action(425,84,7,'FIRE')}
+ ${action(135,111,4,'SWITCH')}${action(425,111,5,'RELOAD')}
+ <path d="M65 180Q74 129 130 143L206 165H354L430 143Q486 129 495 180L534 338Q539 407 483 377L393 316H167L77 377Q21 407 26 338Z" fill="#423e3c" stroke="#ab9781" stroke-width="4"/>
+ ${key(107,143,6,21)}${key(157,153,4,21)}${key(455,132,7,21)}${key(403,153,5,21)}
+ <path d="M-10 -33H10V-10H33V10H10V33H-10V10H-33V-10H-10Z" transform="translate(${dx} ${dy})" fill="#18171b" stroke="#998674"/>
+ ${key(304-dx,496-dy,10,39,'MOVE')}${key(365,281,11,39,'LOOK')}
+ ${key(451,264,0)}${key(494,223,1)}${key(408,223,2)}${key(451,182,3,18)}
+ ${key(280,204,9,42)}${text(280,272,'PAUSE')}
+ ${text(280,365,g[11]+'   CLICK TO TURN 180°','#8cead8')}
+ ${action(142,411,0,'DASH')}${action(418,411,1,'JUMP')}
+ ${text(142,436,'Double tap to slide')}${text(418,436,'Tap again in air')}
+ ${action(142,474,3,'SWITCH')}${action(418,474,2,'MENU AUDIO')}
+ ${text(280,508,'D-pad   Navigate     /     '+buttonName(0)+'   Select     /     '+buttonName(1)+'   Back','#91e9da',17)}
+ </svg>`
+}
+
 function label(text){
  let g=glyphs[style]
- return text.replace(/✕|○|□|△|L1|R1|L2|R2|L3|R3|Options|OPTIONS/g,t=>g[glyphs[0].indexOf(t.toUpperCase())])
+ return text.replace(/✕|○|□|△|L1|R1|L2|R2|L3|R3|Options|OPTIONS/g,t=>buttonName(glyphs[0].indexOf(t.toUpperCase())))
 }
 const guide=$('controllerGuide').innerHTML,nameGuide=$('nameGuide').textContent
 function updateLabels(){
  let [layout,flip]=pref()
  style=layout?[0,1,2,3,0][layout]:family===1?1:family===2?2:family===3?3:0
+ drawGuide()
  $('layout').textContent='LABELS • '+['AUTO','XBOX','SWITCH','8BITDO','PS'][layout]
  $('swapFace').textContent='SWAP A/B + X/Y • '+(flip?'ON':'OFF')
  $('controllerGuide').innerHTML=label(style?guide.replace(' + Gyro',''):guide)
@@ -497,7 +524,7 @@ function pickPad(){
  return {id:q.pad.id,axes:q.pad.axes,buttons}
 }
 function settingsView(state){
- settings=state;navButton=null
+ settings=state;navButton=null;if(state)drawGuide()
  $('mainlinks').hidden=state;$('preferences').hidden=!state;$('record').hidden=state;$('start').parentElement.hidden=state
  $('title').style.display=state?'none':'';$('desc').style.display=state?'none':''
 }
@@ -568,7 +595,8 @@ function controller(dt,p=pickPad()){
  if(!p){if(connected)guardPad();navHeld=false;if(connected&&playing)stop('PAUSED',true);connected=false;old=[];$('pad').textContent='Press a controller button to connect';return}
  connected=true;$('pad').textContent='CONNECTED  /  '+p.id.slice(0,36)+'  •  '+(p.buttons.some(q=>q.pressed)?'INPUT':'READY')
  let b=p.buttons.map(q=>q.pressed||q.value>.22),tap=i=>b[i]&&!old[i],axis=i=>{let a=p.axes[i]||0;return Math.sign(a)*max(0,(abs(a)-.15)/.85)}
- let names=[...glyphs[style],'UP','DOWN','LEFT','RIGHT']
+ if(settings)for(const el of $('diagram').querySelectorAll('[data-key]'))el.classList.toggle('lit',!!b[el.dataset.key])
+ let names=[...glyphs[style].map((_,i)=>buttonName(i)),'UP','DOWN','LEFT','RIGHT']
  if(b.some(Boolean)){lastKey=names.filter((n,i)=>b[i]).join(' / ');lastKeyTime=performance.now()}
  $('pad').textContent=p.id.split(' HID')[0]+'  •  '+(sent.startsWith('unavailable')?'OUTPUT UNAVAILABLE':lastDriver||(paused?'RESUME':'ONLINE'))+'   /   '+(performance.now()-lastKeyTime<1800&&lastKey?lastKey:label('D-pad / stick   •   ✕ select   •   ○ back'))
  if(document.hidden){old=b;cancelHold();return}
