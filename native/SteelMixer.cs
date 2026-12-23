@@ -31,11 +31,43 @@ class Voice {public int id,pos;}
 static List<Voice> voices=new List<Voice>();
 static bool started;
 public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
-public static volatile int track;
-static short[][] audio=new short[12][];
-static int current;
-static double fade=1;
-static double[] low=new double[2];
+static short[][] audio=new short[15][];
+static Playlist playlist;
+const int overlap=22050*2;
+static int current,incoming=-1,progress;
+static double[] low=new double[2],nextLow=new double[2];
+static void StartPlaylist(){
+ string dir=Path.GetDirectoryName(file),path=Path.Combine(dir,"opening-track.txt");
+ int previous=-1;
+ try{if(File.Exists(path))previous=int.Parse(File.ReadAllText(path));}catch(Exception){}
+ playlist=new Playlist(6,previous,new Random());
+ current=playlist.Next();pos=progress=0;incoming=-1;
+ try{Directory.CreateDirectory(dir);File.WriteAllText(path,current.ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
+}
+static double Music(int track,int index,double[] filter,int ch){
+ if(track==0)return audio[1][index]*volume+audio[7][index]*beat+audio[8][index]*lead+audio[9][index]*climax;
+ double sample=audio[9+track][index];
+ filter[ch]+=(sample-filter[ch])*.16;
+ return (filter[ch]+(sample-filter[ch])*(.16+.72*beat+.12*climax))*(volume+.13*lead);
+}
+static void MusicFrame(short[] mix,int p){
+ int length=audio[current==0?1:9+current].Length;
+ if(incoming<0&&pos>=length-2*overlap){
+  incoming=playlist.Next();progress=0;nextLow[0]=nextLow[1]=0;
+ }
+ double ratio=progress/(double)overlap;
+ double outGain=Math.Sqrt(1-ratio),inGain=Math.Sqrt(ratio);
+ for(int ch=0;ch<2;ch++){
+  double a=Music(current,pos+ch,low,ch)*outGain;
+  if(incoming>=0)a+=Music(incoming,progress*2+ch,nextLow,ch)*inGain;
+  mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a));
+ }
+ pos+=2;
+ if(incoming>=0&&++progress==overlap){
+  current=incoming;incoming=-1;pos=progress*2;progress=0;
+  var temp=low;low=nextLow;nextLow=temp;
+ }
+}
 public static void Tick(int i,int f){
 lock(voices){
  if(i==0&&mode==0)return;
@@ -49,8 +81,9 @@ static void Mix(){
  int hs=Marshal.SizeOf(typeof(Header)),frames=384;
  IntPtr[] headers=new IntPtr[3],blocks=new IntPtr[3];
  try{
- for(int i=1;i<=11;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
+ for(int i=1;i<=14;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
  reader.BaseStream.Position=44;byte[] raw=reader.ReadBytes((int)reader.BaseStream.Length-44);audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);}
+ StartPlaylist();
  Format fmt=new Format{tag=1,ch=2,rate=22050,bytes=88200,align=4,bits=16};
  if(waveOutOpen(out h,-1,ref fmt,IntPtr.Zero,IntPtr.Zero,0)!=0)return;
  short[] mix=new short[frames*2];
@@ -73,21 +106,8 @@ static void Mix(){
  beat+=(rhythm-beat)*.00017;
  lead+=(grit-lead)*.00015;
  climax+=(top-climax)*.00018;
- int target=mode==1?0:track;
- if(current!=target){
-  fade-=.0003;
-  if(fade<=0){current=target;pos=0;fade=0;low[0]=low[1]=0;}
- }else fade=Math.Min(1,fade+.00022);
- for(int ch=0;ch<2;ch++){
- double a;
- if(current!=0){
-  double sample=audio[9+current][pos];
-  low[ch]+=(sample-low[ch])*.16;
-  a=(low[ch]+(sample-low[ch])*(.16+.72*beat+.12*climax))*(volume+.13*lead);
- }else a=audio[1][pos]*volume+audio[7][pos]*beat+audio[8][pos]*lead+audio[9][pos]*climax;
- mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a*fade));
- if(++pos==audio[current==0?1:9+current].Length)pos=0;
- }}
+ MusicFrame(mix,p);
+ }
  for(int j=voices.Count-1;j>=0;j--){
  Voice v=voices[j];short[] samples=audio[v.id];
  for(int p=0;p<mix.Length;p++){

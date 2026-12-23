@@ -8,7 +8,7 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ## Black Box replay
 
-Dispatch calls you **Rook** over the radio. The game includes an original AI-generated performance with subtitles. Your leaderboard name is separate.
+Dispatch calls you **Rook** over the radio. The game includes six shuffled AI-generated comedy calls with subtitles. Your leaderboard name is separate.
 
 On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
 
@@ -21,7 +21,7 @@ Every class carries one grenade per round, shared across all three waves. Press 
 
 Snipers can teleport a short distance between shots. A violet ring shows the landing spot. They cannot blink during their laser lock.
 
-The score rotates between Metalmania, Foundry and Redline. The latter two are original AI-generated instrumental metal tracks mixed dynamically in game.
+The soundtrack shuffles Metalmania and five original AI-generated metal tracks (Foundry, Redline, Slag, Arc and Riot). The mixer adapts to combat intensity, keeps the playlist moving through menus, and overlaps songs for two seconds. The opening track changes between launches.
 
 ## Fuel crates and walker attacks
 

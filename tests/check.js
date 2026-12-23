@@ -2,6 +2,11 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
+check(AUDIO.length===calls.length+5,'every call has audio')
+for(let k=0;k<12;k++){
+ let previous=lastCall,cycle=calls.map(()=>nextCall())
+ check(cycle[0]!==previous&&new Set(cycle).size===calls.length,'radio shuffle')
+}
 check(navRows().flat().includes($('fullscreen')),'screen option')
 
 for(let m=0;m<4;m++){

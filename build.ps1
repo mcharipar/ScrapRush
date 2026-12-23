@@ -3,7 +3,7 @@ Push-Location $PSScriptRoot
 try {
     New-Item -Path dist -ItemType Directory -Force | Out-Null
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $effects = 'field2','field3','mix4','field5','field6','dispatch'
+    $effects = 'field2','field3','mix4','field5','field6','dispatch','call1','call2','call3','call4','call5'
     $clips = foreach ($file in $effects) {
         "'" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot\audio\$file.wav")) + "'"
     }
@@ -16,7 +16,7 @@ try {
     if (!$check.Contains('let which=Number')) { throw 'Test entry point missing' }
     [IO.File]::WriteAllText("$PSScriptRoot\dist\check.html",$check,$utf8)
     $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-    & $compiler /nologo /target:winexe /win32icon:src/scrap.ico /platform:x64 /out:dist/ScrapRush.exe /resource:dist/game.html,game /resource:audio/foundry.wav,s10 /resource:audio/redline.wav,s11 /resource:audio/steel0.wav,s1 /resource:audio/steel1.wav,s7 /resource:audio/steel2.wav,s8 /resource:audio/steel3.wav,s9 /resource:audio/field2.wav,s2 /resource:audio/field3.wav,s3 /resource:audio/mix4.wav,s4 /resource:audio/field5.wav,s5 /resource:audio/field6.wav,s6 /resource:controllerlib/SDL3.dll,sdl /resource:controllerlib/LICENSE.txt,sdlLicense native\MultiServer.cs native\MultiPad.cs native\SteelSense.cs native\Pad.cs native\MultiKick.cs native\SteelMixer.cs
+    & $compiler /nologo /target:winexe /win32icon:src/scrap.ico /platform:x64 /out:dist/ScrapRush.exe /resource:dist/game.html,game /resource:audio/slag.wav,s12 /resource:audio/arc.wav,s13 /resource:audio/riot.wav,s14 /resource:audio/foundry.wav,s10 /resource:audio/redline.wav,s11 /resource:audio/steel0.wav,s1 /resource:audio/steel1.wav,s7 /resource:audio/steel2.wav,s8 /resource:audio/steel3.wav,s9 /resource:audio/field2.wav,s2 /resource:audio/field3.wav,s3 /resource:audio/mix4.wav,s4 /resource:audio/field5.wav,s5 /resource:audio/field6.wav,s6 /resource:controllerlib/SDL3.dll,sdl /resource:controllerlib/LICENSE.txt,sdlLicense native\MultiServer.cs native\MultiPad.cs native\SteelSense.cs native\Pad.cs native\MultiKick.cs native\SteelMixer.cs native\Playlist.cs
     if ($LASTEXITCODE) { throw 'Compilation failed' }
     Write-Output 'Built dist\ScrapRush.exe'
 } finally { Pop-Location }

@@ -539,7 +539,7 @@ async function pollSony(){if(leaving)return
  try{
  let mode=playing&&!document.hidden&&feedback&&!reload?(gun===3&&cd>.22?6:gun===2&&pfire?5:gun+1):0,f=impulse,shot=fired;impulse=fired=0
  if(webMotor)motor(f)
- let [a,status,pads]=await (await fetch('pad/'+mode+'/'+f+'/'+(muted||document.hidden||loss?0:playing?(ac?.state==='running'?3:2):1)+'/'+Number(feedback)+'/'+shot+'/'+(101*((wave-1)%3)+Math.round(playing?intensity*100:0))+'/'+padTarget,{cache:'no-store'})).json()
+ let [a,status,pads]=await (await fetch('pad/'+mode+'/'+f+'/'+(muted||document.hidden||loss?0:playing?(ac?.state==='running'?3:2):1)+'/'+Number(feedback)+'/'+shot+'/'+Math.round(playing?intensity*100:0)+'/'+padTarget,{cache:'no-store'})).json()
  deviceList=pads||[]
  sent=padTarget===0?status:'idle' 
  if(a?.length===11&&a[2]>=64){gx=.42*gx+.58*a[7];gy=.42*gy+.58*a[8];motionAt=performance.now()}
@@ -1084,6 +1084,26 @@ function recordFrame(final=false){
 }
 const continueScore=5000
 function canRetry(){return !build.continued&&points>=continueScore}
+const calls=[
+ [[0,"Rook, great news. Your overtime's been approved."],[3700,'Oh. They need you alive to collect it.'],[7100,''],[8400,"That's how they get you."],[10600,'']],
+ [[0,"Rook, you made employee of the month."],[3400,"Could you send us a photo with fewer holes?"],[7600,""]],
+ [[0,"Good news. We recovered your body."],[3600,"Bad news. It's in three different departments."],[7800,""]],
+ [[0,"Rook, your replacement's already here."],[3600,"Wow. He brought his own chair."],[7400,""]],
+ [[0,"Rook, your health plan covers everything."],[3500,"Except, apparently, work."],[7700,""]],
+ [[0,"Please rate your rescue team from one to five."],[3600,"Zero isn't an option, Rook."],[7950,""]]
+]
+let callBag=[],lastCall=-1
+function nextCall(){
+ if(!callBag.length){
+  callBag=calls.map((_,i)=>i)
+  for(let i=callBag.length-1;i>0;i--){
+   let j=Math.floor(rand()*(i+1))
+   ;[callBag[i],callBag[j]]=[callBag[j],callBag[i]]
+  }
+  if(callBag[callBag.length-1]===lastCall)callBag.unshift(callBag.pop())
+ }
+ return lastCall=callBag.pop()
+}
 function loseSignal(){
  hp=0;draw();recordFrame(true)
  playing=paused=fire=pfire=aim=zoom=false;keys={};triggerReady=false
@@ -1097,11 +1117,11 @@ function loseSignal(){
  if(!muted){noise(.28,650,.15);note(240,.8,.15,'triangle',32)}
  playTape(0)
  const scene=loss
- const subtitles=[[0,"Rook, great news. Your overtime's been approved."],[3700,'Oh. They need you alive to collect it.'],[7100,''],[8400,"That's how they get you."],[10600,'']]
+ const call=nextCall(),subtitles=calls[call]
  $('transmission').textContent=''
  for(const [delay,line] of subtitles)setTimeout(()=>{
  if(loss!==scene)return
- if(!delay&&!muted)scene.radio=sample(5,1)
+ if(!delay&&!muted)scene.radio=sample(5+call,1)
  $('transmission').textContent=line?'DISPATCH   //   '+line:''
  },delay+520)
 }
