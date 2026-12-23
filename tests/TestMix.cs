@@ -8,10 +8,10 @@ class TestMix{
  static void Main(){
   int prev=-1;
   for(int k=0;k<100;k++){
-   var deck=new Playlist(6,prev,new Random(k));
+   var deck=new Playlist(9,prev,new Random(k));
    for(int j=0;j<5;j++){
     var seen=new HashSet<int>();
-    for(int i=0;i<6;i++){
+    for(int i=0;i<9;i++){
      int song=deck.Next();
      if(!seen.Add(song)||song==prev)throw new Exception("shuffle");
      prev=song;
@@ -27,7 +27,7 @@ class TestMix{
   start.Invoke(null,null);
   if(first==(int)Field("current").GetValue(null))throw new Exception("opening");
   var audio=(short[][])Field("audio").GetValue(null);
-  for(int i=1;i<=14;i++)using(var f=new BinaryReader(asm.GetManifestResourceStream("s"+i))){
+  for(int i=1;i<=17;i++)using(var f=new BinaryReader(asm.GetManifestResourceStream("s"+i))){
    f.BaseStream.Position=44;var raw=f.ReadBytes((int)f.BaseStream.Length-44);
    audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);
   }
@@ -36,13 +36,13 @@ class TestMix{
   short[] output=new short[2];
   for(int k=0;k<12;k++){
    int old=(int)Field("current").GetValue(null);
-   Field("pos").SetValue(null,audio[old==0?1:9+old].Length-88200);
-   for(int i=0;i<20;i++){
+   Field("pos").SetValue(null,audio[old==0?1:9+old].Length-132300);
+   for(int i=0;i<30;i++){
     double energy=0;
     for(int j=0;j<2205;j++){frame(output,0);energy+=Math.Abs((int)output[0]);}
     if(energy<10000)throw new Exception("gap");
    }
-   if(old==(int)Field("current").GetValue(null)||(int)Field("pos").GetValue(null)!=88200)throw new Exception("transition");
+   if(old==(int)Field("current").GetValue(null)||(int)Field("pos").GetValue(null)!=132300)throw new Exception("transition");
   }
   Console.WriteLine("PASS 500 shuffle cycles, opening rotation and 12 crossfades");
  }

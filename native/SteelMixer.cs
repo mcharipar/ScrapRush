@@ -30,17 +30,17 @@ return "["+string.Join(",",rows)+"]";}}
 class Voice {public int id,pos;}
 static List<Voice> voices=new List<Voice>();
 static bool started;
-public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
-static short[][] audio=new short[15][];
+public static volatile bool radio;static double duck=1;public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
+static short[][] audio=new short[18][];
 static Playlist playlist;
-const int overlap=22050*2;
+const int overlap=22050*3;
 static int current,incoming=-1,progress;
 static double[] low=new double[2],nextLow=new double[2];
 static void StartPlaylist(){
  string dir=Path.GetDirectoryName(file),path=Path.Combine(dir,"opening-track.txt");
  int previous=-1;
  try{if(File.Exists(path))previous=int.Parse(File.ReadAllText(path));}catch(Exception){}
- playlist=new Playlist(6,previous,new Random());
+ playlist=new Playlist(9,previous,new Random());
  current=playlist.Next();pos=progress=0;incoming=-1;
  try{Directory.CreateDirectory(dir);File.WriteAllText(path,current.ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
 }
@@ -55,12 +55,14 @@ static void MusicFrame(short[] mix,int p){
  if(incoming<0&&pos>=length-2*overlap){
   incoming=playlist.Next();progress=0;nextLow[0]=nextLow[1]=0;
  }
+ duck+=((radio?.54:1)-duck)*(radio?.0016:.00021);
  double ratio=progress/(double)overlap;
+ ratio=ratio*ratio*(3-2*ratio);
  double outGain=Math.Sqrt(1-ratio),inGain=Math.Sqrt(ratio);
  for(int ch=0;ch<2;ch++){
   double a=Music(current,pos+ch,low,ch)*outGain;
   if(incoming>=0)a+=Music(incoming,progress*2+ch,nextLow,ch)*inGain;
-  mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a));
+  mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a*duck));
  }
  pos+=2;
  if(incoming>=0&&++progress==overlap){
@@ -81,7 +83,7 @@ static void Mix(){
  int hs=Marshal.SizeOf(typeof(Header)),frames=384;
  IntPtr[] headers=new IntPtr[3],blocks=new IntPtr[3];
  try{
- for(int i=1;i<=14;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
+ for(int i=1;i<=17;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
  reader.BaseStream.Position=44;byte[] raw=reader.ReadBytes((int)reader.BaseStream.Length-44);audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);}
  StartPlaylist();
  Format fmt=new Format{tag=1,ch=2,rate=22050,bytes=88200,align=4,bits=16};

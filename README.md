@@ -8,7 +8,7 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ## Black Box replay
 
-Dispatch calls you **Rook** over the radio. The game includes six shuffled AI-generated comedy calls with subtitles. Your leaderboard name is separate.
+Dispatch calls you **Rook** over the radio. The game includes eight in-combat radio quips, nine cause-specific death calls and six shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate.
 
 On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
 
@@ -21,13 +21,13 @@ Every class carries one grenade per round, shared across all three waves. Press 
 
 Snipers can teleport a short distance between shots. A violet ring shows the landing spot. They cannot blink during their laser lock.
 
-The soundtrack shuffles Metalmania and five original AI-generated metal tracks (Foundry, Redline, Slag, Arc and Riot). The mixer adapts to combat intensity, keeps the playlist moving through menus, and overlaps songs for two seconds. The opening track changes between launches.
+The soundtrack shuffles Metalmania and eight original AI-generated metal tracks (Foundry, Redline, Slag, Arc, Riot, Kiln, Razor and Orbit). The mixer adapts to combat intensity, keeps the playlist moving through menus, and overlaps songs for three seconds and lowers music under Dispatch. The opening track changes between launches.
 
 ## Fuel crates and walker attacks
 
 Shoot red crates with glowing crosses to detonate their fuel once per round. The frame remains solid. Robots within 7 m take 12 damage. Keep at least 5 m away to avoid taking 14 damage yourself.
 
-Walkers mark a 3.6 m strike zone under you. Move out of the ring before the countdown ends. After rounds 4 and 8, one of the three upgrade choices is legendary. Storm Step clears nearby shots on dash, Reclaimer heals every third chained kill, and Executioner boosts direct damage against targets below half health.
+Round 4 brings the Foreman at Hellfire Works. Move out of the marked mortar strike before impact. In round 8, Bone Press sends expanding cyan shockwaves across the Boneyard. Jump or dash over them. In round 12, the Director combines both attacks with a five-shot fan at Last Exit. After rounds 4 and 8, one of the three upgrade choices is legendary. Storm Step clears nearby shots on dash, Reclaimer heals every third chained kill, and Executioner boosts direct damage against targets below half health.
 
 ## Armor and weapon evolutions
 

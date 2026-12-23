@@ -2,10 +2,14 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
-check(AUDIO.length===calls.length+5,'every call has audio')
+check(AUDIO.length===calls.length+5+radioLines.length+fatalLines.length,'every call has audio')
 for(let k=0;k<12;k++){
  let previous=lastCall,cycle=calls.map(()=>nextCall())
  check(cycle[0]!==previous&&new Set(cycle).size===calls.length,'radio shuffle')
+}
+for(let [i,key] of ['HOUND','SNIPER','FUEL BLAST','WALKER MORTAR','DRONE','MEDIC','WALKER','TROOPER','SHOCKWAVE'].entries()){
+ check(deathCall(key)[0]===19+i,'cause '+key)
+ check(deathCall(key)[0]<11,'repeat variety')
 }
 check(navRows().flat().includes($('fullscreen')),'screen option')
 
@@ -234,6 +238,25 @@ deviceList[0][2]=0;deviceList[0][8]=which===0?0:1;deviceList[0][1]=which===1?1:w
 if(which===0||which===1){stop('PAUSED',true);settingsView(true)}
 if(which===2){build.shop=true;stock();showPanel('buy')}
 if(which===3){
+ playing=true;paused=false;menu.style.display='none';settingsView(false)
+ build=fresh();gun=0;hp=100
+ for(let n=1;n<=6;n++){
+  bots=[];wave=n*2-1;spawn()
+  let target={boss:true,x:0,y:1.65,z:-10,h:50,full:50,cd:2,r:0,kind:'walker'}
+  bots=[target]
+  if(n>=4){target.quake=0;seismic(target,.02)}
+  draw();check(g.getError()===0,'arena '+n)
+ }
+ let testBoss=bots[0],baseHp=hp
+ testBoss.ripple={x,z:z+5,r:4.9};altitude=2;seismic(testBoss,.01);check(hp===baseHp,'jump shockwave')
+ altitude=0;seismic(testBoss,.01);check(hp<baseHp,'shockwave hit')
+ combo=2;chain=2
+ let grunt={x,y:1,z:z+2,h:1,kind:'trooper'}
+ bots.push(grunt);harm(grunt,2);check(chatter?.id===0,'streak')
+ harm(testBoss,100);check(chatter?.id===7,'boss priority')
+ silenceRadio();radioUntil=0;hp=12;bots=[];delay=0;wave=1;stage=1;update(.01)
+ check(chatter?.id===3||chatter?.id===4,'low health')
+ silenceRadio()
  playing=true;paused=false;menu.style.display='none';board.hidden=true;settingsView(false)
  build=fresh();build.rig=2;build.mods[26]=1;gun=2;wave=3;points=7230;kills=51;hp=62;bots=[];spawn()
  points=4999;check(!canRetry(),'low score')
