@@ -429,7 +429,7 @@ async function loadClips(){
 function sample(i,vol=1,pan=0,rate=1){
  if(ac?.state!=='running'||!clips[i])return
  let src=ac.createBufferSource(),amp=ac.createGain(),p=ac.createStereoPanner()
- src.buffer=clips[i];src.playbackRate.value=rate;amplifier()
+ src.buffer=clips[i];src.playbackRate.value=rate;amplifier();return src
  function amplifier(){amp.gain.value=vol;p.pan.value=clamp(pan,-1,1);src.connect(amp).connect(p).connect(bus);src.start()}
 }
 let intensity=0,combat=0,fired=0,impulse=0,feedback=true,sent='idle',muted=false,beat=0
@@ -1023,6 +1023,8 @@ function recordFrame(final=false){
  frame.at=activeClock;tape.push(frame)
  while(tape.length>1&&activeClock-tape[0].at>3.1)tape.shift()
 }
+const continueScore=5000
+function canRetry(){return !build.continued&&points>=continueScore}
 function loseSignal(){
  hp=0;draw();recordFrame(true)
  playing=paused=fire=pfire=aim=zoom=false;keys={};triggerReady=false
@@ -1031,9 +1033,18 @@ function loseSignal(){
  $('blackbox').hidden=false;$('verdict').hidden=true;$('skipFilm').hidden=false
  $('fatal').textContent=lastDamage||'SYSTEM FAILURE'
  $('runStats').textContent='ROUND '+wave+'   /   WAVE '+stage+'     •     '+kills+' KILLS     •     '+points.toLocaleString()+' PTS'
- $('retryInfo').textContent='Restart round '+wave+' with your upgrades and '+(build.start?.points||0).toLocaleString()+' pts'
+ $('retryRound').hidden=!canRetry()
+ $('retryInfo').textContent=build.continued?'Continue already used this run':!canRetry()?'One continue unlocks at 5,000 points':'Only continue  /  Restart round '+wave+' with your upgrades and '+(build.start?.points||0).toLocaleString()+' pts'
  if(!muted){noise(.28,650,.15);note(240,.8,.15,'triangle',32)}
  playTape(0)
+ const scene=loss
+ const subtitles=[[0,'Rook, this is Dispatch. Do you copy?'],[2800,''],[3500,'Rook? I lost your pulse!'],[5790,'Come on, talk to me!'],[7530,''],[8180,'ROOK!'],[10300,'']]
+ $('transmission').textContent=''
+ for(const [delay,line] of subtitles)setTimeout(()=>{
+ if(loss!==scene)return
+ if(!delay&&!muted)scene.radio=sample(5,1)
+ $('transmission').textContent=line?'DISPATCH   //   '+line:''
+ },delay+520)
 }
 function playTape(dt){
  if(loss.choice||document.hidden)return
@@ -1062,15 +1073,16 @@ function showLoss(){
  if(!muted){
  note(110,1.7,.18,'triangle',55);note(165,1.5,.09,'sine',82)
  for(let [delay,hz] of [[120,659],[360,493],[690,294]])setTimeout(()=>{
- if(loss?.choice&&!muted)note(hz,.57,.074,'triangle',hz*.98)
+ if(loss?.choice&&!muted)note(hz,.57,.025,'triangle',hz*.98)
  },delay)
  }
 }
 function markLoss(i){
+ if(!canRetry())i=1
  loss.selected=i
  $('retryRound').classList.toggle('chosen',i===0)
  $('endRun').classList.toggle('chosen',i===1)
- $('lossHint').textContent=label('◀  ▶   CHOOSE     /     ✕  OR  ENTER   CONFIRM')
+ $('lossHint').textContent=label((canRetry()?'◀  ▶   CHOOSE     /     ':'')+'✕  OR  ENTER   CONFIRM')
 }
 function lossPad(tap,b,axis){
  if(!loss.choice){if(tap(0)||tap(9))showLoss();return}
@@ -1082,10 +1094,12 @@ function lossPad(tap,b,axis){
 }
 function finishLoss(i,mouse){
  if(!loss?.choice||performance.now()<loss.ready)return
- loss=null;tape=[];$('blackbox').hidden=true;guardPad()
+ if(i===0&&!canRetry())return
+ loss.radio?.stop();loss=null;tape=[];$('blackbox').hidden=true;guardPad()
  if(i===1){
  stop('SHIFT OVER');qualify();return
  }
+ build.continued=true
  const start=build.start||{points:0,kills:0,hp:maxhp(),gun}
  points=start.points;kills=start.kills;hp=start.hp;gun=start.gun
  build.spent=[];build.coil=build.turret=0;wave--

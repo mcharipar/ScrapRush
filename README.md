@@ -8,9 +8,11 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ## Black Box replay
 
+Dispatch calls you **Rook** over the radio. The game includes an original AI-generated performance with subtitles. Your leaderboard name is separate.
+
 On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
 
-- **Continue** restarts the current round at wave one with the same class and upgrades. Health, kills and points return to their round-start values. Older saves without a round-start record restart with full health and zero points and kills if you retry that round.
+- **Continue** unlocks at 5,000 points and can be used once per run, even across saves. It restarts the current round at wave one with the same class and upgrades. Health, kills and points return to their round-start values. Older saves without a round-start record restart with full health and zero points and kills if you retry that round.
 - **End Run** keeps the final score and opens name entry if you made the top ten.
 
 ## Fuel crates and walker attacks

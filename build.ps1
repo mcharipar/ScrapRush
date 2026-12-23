@@ -3,7 +3,7 @@ Push-Location $PSScriptRoot
 try {
     New-Item -Path dist -ItemType Directory -Force | Out-Null
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $effects = 'field2','field3','mix4','field5','field6'
+    $effects = 'field2','field3','mix4','field5','field6','dispatch'
     $clips = foreach ($file in $effects) {
         "'" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot\audio\$file.wav")) + "'"
     }

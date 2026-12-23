@@ -211,6 +211,9 @@ if(which===2){build.shop=true;stock();showPanel('buy')}
 if(which===3){
  playing=true;paused=false;menu.style.display='none';board.hidden=true;settingsView(false)
  build=fresh();build.rig=2;build.mods[26]=1;gun=2;wave=3;points=7230;kills=51;hp=62;bots=[];spawn()
+ points=4999;check(!canRetry(),'low score')
+ points=5000;check(canRetry(),'threshold')
+ points=7230
  let startHp=hp
  draw();recordFrame();activeClock+=.6
  points+=450;kills+=3;hp=0;lastDamage='WALKER MORTAR';loseSignal()
@@ -224,7 +227,9 @@ if(which===3){
  for(let i=0;i<32;i++)pad()
  pad(2)
  check(!loss&&playing&&wave===4&&stage===1&&hp===startHp&&kills===51&&points===7230&&countMod(26),'round rollback')
- draw();recordFrame();activeClock+=1;points=34567;loseSignal();showLoss();loss.ready=0
+ check(checkpoint.build.continued&&!canRetry(),'retry use saved');draw();recordFrame();activeClock+=1;points=34567;loseSignal();showLoss();loss.ready=0
+ check(checkpoint===null&&loss.selected===1&&$('retryRound').hidden,'second death locked')
+ finishLoss(0,false);check(loss&&!playing,'retry denied')
  finishLoss(1,false);check(pending&&pending[0]===34567&&!checkpoint,'cash out')
  pending=null;$('entry').hidden=true;menu.style.display='none';playing=true
  hp=0;lastDamage='WALKER MORTAR';loseSignal();showLoss()
