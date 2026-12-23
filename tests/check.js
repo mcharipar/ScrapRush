@@ -2,7 +2,9 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
-check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length,'every call has audio')
+check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length,'every call has audio')
+check(radioPools[0].includes(59)&&fieldLines[19].includes('interns'),'interns restored')
+for(let r=0;r<4;r++)for(let k=0;k<4;k++)check(replies[r][k]&&AUDIO[60+r*4+k],'class response')
 for(let [key,pool] of Object.entries(radioPools)){
  let previous=-1
  for(let pass=0;pass<20;pass++){
@@ -28,6 +30,19 @@ check(navRows().flat().includes($('fullscreen')),'screen option')
 
 for(let m=0;m<4;m++){
  showPanel('rig');choose(m,false);check(gun===m&&hp===(m===1?135:100),'class '+m)
+ {
+  const timer=window.setTimeout,queue=[]
+  try{
+   window.setTimeout=fn=>queue.push(fn)
+   rotations.set(0,{bag:[59],last:-1});radioUntil=0
+   dispatchLine(0);queue.shift()()
+   check($('comms').dataset.reply===rigs[m][0]&&$('comms').textContent===replies[m][0],'intern response '+m)
+   dispatchLine(3);queue.shift()()
+   check(chatter?.id===3&&!$('comms').dataset.reply,'urgent call interrupts reply')
+   silenceRadio();queue.shift()()
+   check(!chatter&&$('comms').hidden,'no stale speech')
+  }finally{window.setTimeout=timer;radioUntil=0;rotations.clear()}
+ }
  if(m===0){
 
  const target={x,y:1.65,z:z+2.5,h:26,full:26,kind:'trooper',r:1,cd:1}
