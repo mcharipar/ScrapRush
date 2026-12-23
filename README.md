@@ -4,11 +4,11 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 [Download the latest Windows build](https://github.com/mcharipar/ScrapRush/releases/latest). Run ScrapRush.exe on 64-bit Windows with Microsoft Edge installed. The game hosts its UI on a temporary local loopback address. Saves, controller preferences, and the top ten scores stay in %LOCALAPPDATA%\SiegeScrapRush.
 
-![Scrap Rush combat](docs/robots.png)
+![The Foreman and the ARC-9 in a staged gameplay preview](docs/foreman.png)
 
 ## Black Box replay
 
-Dispatch calls you **Rook** over the radio. The game includes eight in-combat radio quips, nine cause-specific death calls and six shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate.
+Dispatch calls you **Rook** over the radio. The game includes 16 in-combat radio quips, nine cause-specific death calls and ten shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate.
 
 On death, watch the last three seconds of your run with a slow-motion finish. The replay stays in memory and is discarded when the decision screen appears. Press Enter or the controller confirm button to skip. Release the button before confirming a choice.
 
@@ -27,7 +27,7 @@ The soundtrack shuffles Metalmania and eight original AI-generated metal tracks 
 
 Shoot red crates with glowing crosses to detonate their fuel once per round. The frame remains solid. Robots within 7 m take 12 damage. Keep at least 5 m away to avoid taking 14 damage yourself.
 
-Round 4 brings the Foreman at Hellfire Works. Move out of the marked mortar strike before impact. In round 8, Bone Press sends expanding cyan shockwaves across the Boneyard. Jump or dash over them. In round 12, the Director combines both attacks with a five-shot fan at Last Exit. After rounds 4 and 8, one of the three upgrade choices is legendary. Storm Step clears nearby shots on dash, Reclaimer heals every third chained kill, and Executioner boosts direct damage against targets below half health.
+Round 4 brings the tracked Foreman with twin elevating cannons at Hellfire Works. Move out of the marked mortar strike before impact. In round 8, the four-legged Bone Press braces its hydraulic legs and sends expanding cyan shockwaves across the Boneyard. Jump or dash over them. In round 12, the hovering Director unfolds its wings and combines both attacks with a five-shot fan at Last Exit. After rounds 4 and 8, one of the three upgrade choices is legendary. Storm Step clears nearby shots on dash, Reclaimer heals every third chained kill, and Executioner boosts direct damage against targets below half health.
 
 ## Armor and weapon evolutions
 

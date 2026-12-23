@@ -3,7 +3,7 @@ Push-Location $PSScriptRoot
 try {
     New-Item -Path dist -ItemType Directory -Force | Out-Null
     $utf8 = New-Object System.Text.UTF8Encoding($false)
-    $effects = 'field2','field3','mix4','field5','field6','dispatch','call1','call2','call3','call4','call5','radio0','radio1','radio2','radio3','radio4','radio5','radio6','radio7','radio8','radio9','radio10','radio11','radio12','radio13','radio14','radio15','radio16'
+    $effects = 'field2','field3','mix4','field5','field6','dispatch','call1','call2','call3','call4','call5','radio0','radio1','radio2','radio3','radio4','radio5','radio6','radio7','radio8','radio9','radio10','radio11','radio12','radio13','radio14','radio15','radio16','shift0','shift1','shift2','shift3','shift4','shift5','shift6','shift7','shift8','shift9','shift10','shift11'
     $clips = foreach ($file in $effects) {
         "'" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot\audio\$file.wav")) + "'"
     }

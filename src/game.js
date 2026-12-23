@@ -35,13 +35,13 @@ let navRevision=0,decks=[];let altitude=0,rise=0,jumps=0
 function jump(){
  if(jumps>=2)return;action()
  slideLeft=tapLeft=0
- rise=++jumps===1?10:9.5
+ rise=++jumps===1?10:9.5;if(jumps===2)aside(7)
  note(jumps===1?99:185,.19,.055,'triangle',jumps===1?320:620)
  noise(.12,1800,.06)
 }
 function eyeHeight(){return altitude+1.65-.82*min(1,slideLeft*7,(.72-slideLeft)*10)}
 function dashPress(){if(tapLeft>0||dash<=0)action();
- if(tapLeft>0&&!jumps){tapLeft=0;slideLeft=.72;noise(.36,570,.23);return}
+ if(tapLeft>0&&!jumps){tapLeft=0;slideLeft=.72;aside(2);noise(.36,570,.23);return}
  if(dash>0)return
  if(countMod(26))shots=shots.filter(q=>{
  if(H(x-q.x,z-q.z,eyeHeight()-q.y)>5)return true
@@ -224,7 +224,7 @@ function choose(i,mouse){
  if(n===7||n===17)hp=min(maxhp(),hp+(n===7?25:35))
  capacity();build.stock=[];note(600,.25,.08,'sine',950);advance(mouse)
 }
-function advance(mouse){build.layoutVersion=2;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse)}
+function advance(mouse){build.layoutVersion=2;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse);if(wave%3===0){heard.clear();aside(5)}}
 function cycle(n){navButton=null;let size=panel==="rig"?4:3;cursor=(cursor+n+size)%size;displayPanel()}
 function nearest(front=true){
  let target=null,best=100
@@ -307,6 +307,7 @@ function harm(v,amount){
  bots.splice(bots.indexOf(v),1);burst(v);kills++;combo=chain>0?combo+1:1;chain=3.35
  if(v.boss)dispatchLine(5+bossTier())
  else if(combo===3||combo===5||combo===10)dispatchLine(combo===3?0:combo===5?1:2)
+ if(combo===6)aside(6)
  if(combo%3===0){points+=50;bonus=1.65;if(countMod(27))hp=min(maxhp(),hp+12)}
  points+=(v.boss?500:100)+min(5,combo-1)*25
  hp=min(maxhp(),hp+countMod(8))
@@ -331,7 +332,7 @@ function loadGun(){
  action();if(!reload){burstLeft=0;span=reload=[1.46,1.84,1.24,2.03][gun]/(1+.2*countMod(5));charge[gun]=0;noise(.15,2100,.3);return}
  let progress=1-reload/span,center=sweet[gun]
  if(abs(progress-center)<=.078){
- refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
+ refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
  note(640,.32,.13,'sine',1200);pulse(1)
  }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";noise(.32,900,.24)}
 }
@@ -747,6 +748,15 @@ uniform vec3 eye;
 uniform float terrain,armor,region;
 void main(){
  if(depthOnly>.5){float z=gl_FragCoord.z;gl_FragColor=vec4(floor(z*255.)/255.,fract(z*255.),0.,1.);return;}
+ if(heldGun>.5&&light>1.45){
+ vec2 lens=localP.xy;
+ float d=length(lens);
+ vec3 glass=mix(vec3(.025,.069,.117),vec3(.11,.46,.49),smoothstep(-.4,.5,lens.y));
+ glass+=vec3(.29,.16,.54)*pow(max(0.,1.-abs(d-.4)*7.),3.);
+ glass+=vec3(.85,.9,1.)*.73*exp(-90.*dot(lens-vec2(-.18,.21),lens-vec2(-.18,.21)));
+ glass+=vec3(.21,.35,.32)*exp(-45.*abs(lens.y+.48*lens.x-.21));
+ gl_FragColor=vec4(glass*(1.-smoothstep(.36,.52,d)),1.);return;
+ }
  if(light>1.9){
  vec2 cell=clamp(vec2(.5-localP.x,.5-localP.y),.001,.999);
  vec4 skin=texture2D(monsters,vec2((floor(light-1.9)+cell.x)/6.,cell.y));
@@ -844,7 +854,24 @@ void main(){
  color=max(vec3(0.),color);
  if(armor>.5||heldGun>.5){
  float dither=mod(floor(gl_FragCoord.x/2.)+floor(gl_FragCoord.y/2.),2.);
+ if(light<.5){
+ vec3 refl=reflect(-V,n);
+ float bevel=pow(1.-clamp(dot(n,V),0.,1.),3.);
+ float strip=pow(max(0.,1.-abs(refl.y-.38)),16.);
+ vec2 brush=localP.xz+vec2(localP.y*.27,localP.y*.65);
+ float scuff=texture2D(grit,brush*vec2(.49,3.7)).g;
+ float wear=smoothstep(.43,.5,max(abs(localP.x),abs(localP.y)));
+ color=mix(color,vec3(.52,.56,.57),wear*smoothstep(.64,.94,scuff)*.38);
+ color+=vec3(.61,.72,.85)*strip*(.07+.16*scuff);
+ color+=vec3(.23,.145,.072)*clamp(bevel,0.,1.)*max(0.,refl.x);
+ color*=.91+.14*scuff;
+ }
  color+=.007*(dither-.5);
+ if(heldGun>.5&&light<.5){
+ color*=vec3(.74,.8,.88);
+ color=mix(color,vec3(dot(color,vec3(.27,.6,.13))),.16);
+ color+=fireLight*vec3(.52,.27,.11)*smoothstep(.45,1.55,world.z);
+ }
  }
  gl_FragColor=vec4(color,1.);
 }`)
@@ -928,6 +955,32 @@ function surface(profile,exponent){
 surface([[-.5,.001,.001,0],[-.47,.29,.31,0],[-.32,.33,.37,0],[.05,.44,.44,.02],[.27,.5,.49,.01],[.42,.46,.43,-.03],[.49,.31,.28,-.05],[.5,.001,.001,0]],.78)
 surface([[-.5,.001,.001,.06],[-.46,.28,.31,.12],[-.28,.42,.47,.06],[.045,.5,.5,0],[.2,.48,.49,-.03],[.35,.39,.427,-.04],[.46,.25,.29,-.03],[.5,.001,.001,0]],.92)
 surface([[-.5,.001,.001,0],[-.445,.18,.27,.01],[-.30,.34,.43,.04],[.09,.46,.49,.03],[.25,.5,.48,-.015],[.44,.38,.36,-.05],[.5,.001,.001,0]],.66)
+// Rounded plate, piston and turned longitudinal barrels with machined lips.
+surface([[-.5,.001,.001,0],[-.499,.38,.4,0],[-.48,.46,.46,0],[-.39,.499,.5,0],[.29,.5,.5,0],[.42,.47,.48,0],[.49,.4,.42,0],[.5,.001,.001,0]],.38)
+surface([[-.5,.001,.001,0],[-.499,.46,.46,0],[-.46,.5,.5,0],[.46,.5,.5,0],[.499,.46,.46,0],[.5,.001,.001,0]],1)
+function longitudinal(profile,exponent){
+ let idx=data.length
+ surface(profile.map(([z,w,d=w,offset=0])=>[z,w,d,-offset]),exponent)
+ for(let k=idx;k<data.length;k+=3){
+ let vertical=data[k+1];data[k+1]=-data[k+2];data[k+2]=vertical
+ }
+}
+longitudinal([[-.5,.001],[-.499,.43],[-.47,.49],[-.41,.5],[.41,.5],[.47,.49],[.499,.43],[.5,.001]],1)
+longitudinal([[-.5,.001],[-.497,.36,.37],[-.46,.465,.446],[-.38,.495,.477],[-.23,.5,.5],[.24,.49,.49],[.42,.456,.47,.01],[.495,.39,.4,.04],[.5,.001]],.42)
+longitudinal([[-.5,.001],[-.49,.39],[-.44,.5],[-.33,.5],[-.26,.44],[.12,.4],[.32,.48],[.46,.48],[.49,.435],[.5,.001]],1)
+// Hollow rolled edges for optics and barrel collars.
+function rimMesh(radius){
+ let start=data.length/6
+ function put(i,j){
+ let a=i*Math.PI/20,b=j*Math.PI/6,r=.5-radius+radius*C(b)
+ data.push(r*C(a),r*S(a),.5*S(b),C(a)*C(b),S(a)*C(b),2*radius*S(b))
+ }
+ for(let i=0;i<40;i++)for(let j=0;j<12;j++){
+ put(i,j);put(i+1,j);put(i,j+1);put(i+1,j);put(i+1,j+1);put(i,j+1)
+ }
+ surfaces.push([start,data.length/6-start])
+}
+rimMesh(.066);rimMesh(.026)
 function bone(p,q,w,d,col,mesh=6,lit=0){
  let [i,j,k]=q.map((t,e)=>t-p[e]),len=H(i,j,k)||.001,f=H(i,k)
  i/=len;j/=len;k/=len
@@ -1018,7 +1071,7 @@ function launchGrenade(){
  build.usedGL=true
  build.grenade={x,y:eyeHeight(),z,a:30*S(yaw)*C(pitch),b:30*C(yaw)*C(pitch),rise:30*S(pitch)+2.8,t:0}
  pulse(2);note(173,.25,.16,'triangle',44);noise(.18,490,.14)
- announceHit('GRENADE OUT')
+ announceHit('GRENADE OUT');aside(3)
 }
 function stepGrenade(dt){
  let q=build.grenade
@@ -1105,6 +1158,13 @@ function recordFrame(final=false){
 const continueScore=5000
 function canRetry(){return !build.continued&&points>=continueScore}
 const radioLines=["Three down. You're doing the work of two interns.", "Five in a row! Don't tell payroll.", "Ten kills. They've cancelled your lunch break.", "Rook, you're leaking company property.", "Low health. Walk it off. Slowly.", "Boss down! Management is hiring.", "You just flattened middle management.", "That's the last boss. Clock out, Rook."],fatalLines=["Rook, the hound brought you back. Well, most of you.", "That sniper just took your employee photo. Closed casket.", "Fuel crates are red for a reason, Rook.", "Direct mortar hit. Your desk is now a parking space.", "A drone took your job. And your head.", "The medic killed you? That's a paperwork nightmare.", "That walker just promoted you to floor tile.", "Friendly reminder. Those bullets were not friendly.", "Your performance review was brutal. So was the shrapnel."]
+const asides=["Perfect reload. Finally, some transferable skills.","You're out of ammo. Try a strongly worded letter.","Nice slide. That's coming out of the cleaning budget.","Grenade out. Someone's losing their security deposit.","We call that a team building exercise. For the survivors.","New round. Same pay. Let's keep it that way.","You just voided six warranties.","A second jump? Gravity's filed a complaint."]
+let asideReady=0,heard=new Set()
+function aside(id){
+ if(!playing||hp<=maxhp()*.25||chatter||queuedStreak||activeClock<radioUntil||activeClock<asideReady||heard.has(id))return
+ heard.add(id);asideReady=activeClock+14
+ dispatchLine(id+8)
+}
 const calls=[
  [[0,"Rook, great news. Your overtime's been approved."],[3700,'Oh. They need you alive to collect it.'],[7100,''],[8400,"That's how they get you."],[10600,'']],
  [[0,"Rook, you made employee of the month."],[3400,"Could you send us a photo with fewer holes?"],[7600,""]],
@@ -1113,6 +1173,8 @@ const calls=[
  [[0,"Rook, your health plan covers everything."],[3500,"Except, apparently, work."],[7700,""]],
  [[0,"Please rate your rescue team from one to five."],[3600,"Zero isn't an option, Rook."],[7950,""]]
 ]
+const extraDeaths=["We've notified your next of kin. They asked about the dental plan.","Rook, your exit interview has been shortened considerably.","On the bright side, your uniform is now machine washable.","Your funeral is at noon. Please arrive fifteen minutes early."]
+for(let line of extraDeaths)calls.push([[0,line],[5450,'']])
 let callBag=[],lastCall=-1
 function nextCall(){
  if(!callBag.length){
@@ -1132,24 +1194,24 @@ function silenceRadio(){
 }
 function dispatchLine(id){
  if(!playing||hp<=0)return
- if(id<5&&activeClock<radioUntil){
+ if((id<5||id>=8)&&activeClock<radioUntil){
   if((id===1||id===2)&&(!chatter||chatter.id<3))queuedStreak={id,until:activeClock+5.5}
   return
  }
  queuedStreak=null
  silenceRadio()
- let voice=muted?null:sample(11+id,1.22)
+ let voice=muted?null:sample(id<8?11+id:28+id-8,1.22)
  chatter={id,voice}
  radioUntil=activeClock+5.1
  const call=chatter
- $('comms').textContent=radioLines[id];$('comms').hidden=false
- setTimeout(()=>{if(chatter===call)silenceRadio()},4900)
+ $('comms').classList.toggle('hr',id===12);$('comms').textContent=id<8?radioLines[id]:asides[id-8];$('comms').hidden=false
+ setTimeout(()=>{if(chatter===call)silenceRadio()},id<8?4900:5500)
 }
 function deathCall(source){
  let id=({HOUND:0,SNIPER:1,'FUEL BLAST':2,'WALKER MORTAR':3,DRONE:4,MEDIC:5,WALKER:6,TROOPER:7,'SHOCKWAVE':8})[source]
  if(id==null||id===lastFatal){
   let generic=nextCall();lastFatal=-1
-  return [5+generic,calls[generic]]
+  return [generic<6?5+generic:36+generic-6,calls[generic]]
  }
  lastFatal=id
  return [19+id,[[0,fatalLines[id]],[4900,'']]]
@@ -1189,11 +1251,12 @@ function loseSignal(){
  playTape(0)
  const scene=loss
  const [call,subtitles]=deathCall(lastDamage)
+ $('transmission').dataset.sender=call===36?'HR':'DISPATCH'
  $('transmission').textContent=''
  for(const [delay,line] of subtitles)setTimeout(()=>{
  if(loss!==scene)return
  if(!delay&&!muted)scene.radio=sample(call,1)
- $('transmission').textContent=line?'DISPATCH   //   '+line:''
+ $('transmission').textContent=line?$('transmission').dataset.sender+'   //   '+line:''
  },delay+520)
 }
 function playTape(dt){
@@ -1286,7 +1349,7 @@ function sendWave(){
  bots.push({x:b,z:d,y:kind==="hound"?.8:1.35,r:a,boss,scout,kind,h:health,full:health,cd:1.3+i*.26,hurt:0});let v=bots[bots.length-1]
  if(v.scout&&nearPlatform(b,d,1.55))v.y=7.1
  if((kind==='sniper'||kind==='trooper'&&!elevated)&&perch(v))elevated=true;else placeEnemy(v,true)}}
-function reset(){actions=[];activeClock=turnTime=turnLock=0;lastShotAt=-1;intensity=combat=0;points=0;particles=[];x=0;z=-12;yaw=pitch=wave=kills=cd=dash=reload=gun=red=hit=flash=delay=0;hp=maxhp();bots=[];spawn()}
+function reset(){heard.clear();asideReady=0;actions=[];activeClock=turnTime=turnLock=0;lastShotAt=-1;intensity=combat=0;points=0;particles=[];x=0;z=-12;yaw=pitch=wave=kills=cd=dash=reload=gun=red=hit=flash=delay=0;hp=maxhp();bots=[];spawn()}
 reset()
 options()
 function stop(label,resume=false){if(chatter?.id!==7||label!=='SECURED')silenceRadio();stepTurn(1);if(!resume)guardPad();navButton=null;if(resume)storeState();else if(playing){
@@ -1498,7 +1561,7 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  if(!dry()){
  swap(otherGun())
  return}
- let t=nearest(true)
+ aside(1);let t=nearest(true)
  if(t){beam={...t,life:.21};harm(t,3);pulse(1);note(510,.18,.09,'sawtooth',61)}
  cd=t?.8:.13;return
  }
@@ -1640,7 +1703,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  if(was!==Math.ceil(clockLeft)&&was<=4)note(was===1?1020:570,.09,.04,'triangle',was===1?810:430)
  if(!clockLeft&&stage<3){stage++;sendWave();storeState()}
  }else{
- if(!delay){points+=(stage===3?250:75)+Math.ceil(clockLeft)*20;shots=[]}
+ if(!delay){if(stage===2)aside(4);points+=(stage===3?250:75)+Math.ceil(clockLeft)*20;shots=[]}
  if(stage===3&&wave===12)return stop('SECURED')
  let left=Math.ceil(3-delay);delay+=dt
  if(left!==Math.ceil(3-delay))note(left===1?980:520,.13,.045,'triangle',430)
@@ -2035,7 +2098,16 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  limb([0,h+.1,.34],[0,h+.29,.77],.46,.51,trim)
  part(0,h+.29,.77,.47,.43,.62,metal,0,7)
  part(0,h+.25,.99,.32,.24,.37,plate,0,8)
- if(!depth)part(0,h+.302,1.05,.62,.66,.47,metal,5,7)
+ part(0,h+.37,.87,.5,.27,.54,plate,0,12)
+ let bite=v.leap?.13:.055+.028*S(clock*10)
+ part(0,h+.155-bite,1.003,.297,.107,.48,metal,0,12)
+ for(let side of [-1,1]){
+ for(let k=0;k<4;k++){
+ let t=.94+.073*k
+ limb([side*.119,h+.235,t],[side*.098,h+.17-.021*(k%2),t+.027],.044,.044,0xc0b799)
+ }
+ part(side*.18,h+.346,1.09,.084,.057,.053,0xff4218,1,11)
+ }
  for(let k=0;k<4;k++)limb([0,h+.23,k*.23-.51],[0,h+.64-k*.043,k*.23-.77],.145,.135,0xefa650,6)
  for(let side of [-1,1]){
  limb([side*.11,h+.2,.99],[side*.15,h+.035,1.14],.052,.075,0xffe7bc,6)
@@ -2044,7 +2116,7 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  part(.151*side,h+.343,.979,.072,.069,.092,eye,1,1)
  limb([side*.144,h+.41,.72],[side*.237,h+.69,.54],.112,.14,plate,8)
  for(let p of [-1,1]){
- part(side*.34,h+.02,p*.405,.196,.266,.24,metal,0,3)
+ part(side*.34,h+.02,p*.405,.196,.266,.24,metal,0,11)
  part(side*.34,h+.02,p*.405+.14,.117,.117,.05,0xff4810,1,3)
  let phase=side*p,step=v.air?p*.36:.34*S(gait)*phase,lift=v.air?.2:max(0,C(gait)*phase)*.29
  let hip=[side*.263,h,p*.405],knee=[side*.348,h*.59+lift*.44,p*.25+step*.45],ankle=[side*.33,.11+lift,p*.437+step]
@@ -2055,11 +2127,24 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  if(sniper&&v.lock&&!depth)bone(point(.25,1.49,.71),[v.lock[0],v.lock[2]??1.55,v.lock[1]],.034,.034,v.cd<.18?0xffec7c:0xff2166,1,1)
  if(medic&&v.target&&v.heal>3&&!depth)bone([X,y,Z],v.target,.08,.08,0x44ffaa,1,1)
  if(v.scout){
+ let bank=.12*S(clock*3+v.r)
+ for(let side of [-1,1]){
+ let center=[side*.91,y+.32,0]
+ for(let k=0;k<12;k++){
+ let rim=t=>[center[0]+.57*S(t),center[1]+bank*C(t),.57*C(t)]
+ limb(rim(k*Math.PI/6),rim((k+1)*Math.PI/6),.059,.068,metal,10)
+ }}
  part(0,y,0,1.14,.69,1.19,shell,0,7)
  part(0,y-.07,.38,.78,.55,.57,metal,0,7)
  part(0,y-.04,.645,.392,.392,.114,trim,0,3)
  part(0,y-.04,.716,.283,.283,.085,eye,1,1)
- if(!depth)part(0,y,.56,.94,.94,.66,metal,medic?4:3,7)
+ part(0,y-.04,.65,.47,.47,.17,metal,0,13)
+ part(0,y-.04,.747,.305,.305,.056,eye,1,11)
+ part(.052*S(clock*3),y-.04,.781,.14,.14,.043,0x181e28,0,7)
+ for(let k=0;k<6;k++){
+ let a=k*Math.PI/3+clock
+ part(.19*C(a),y-.04+.19*S(a),.735,.034,.034,.039,trim,0,11)
+ }
  for(let side of [-1,1]){
  let blade=clock*38*side
  part(side*.93,y+.1,.22,.44,.33,.36,0x34333d,0,8)
@@ -2085,21 +2170,116 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  continue}
  let cycle=(v.stride||0)+v.r,pace=v.pace||0,stride=playing?S(cycle)*pace:0,bob=.021*S(clock*2+v.r)+abs(stride)*(v.boss?.084:.062)
  if(v.boss){
- let tier=bossTier(),accent=[0xffad22,0x36f9ff,0xff3be1][tier]
- for(let side of [-1,1]){
+ // Separate chassis share the core's aim point and the walker collision envelope.
+ const tier=bossTier(),hot=[0xff9a14,0x54f3ff,0xff44c9][tier],dark=0x121822,alloy=0x687680
+ const pulse=.5+.5*S(clock*6),ready=clamp(1-(v.cd||0)*2,0,1)
+ const loading=v.strike?S(clamp(v.strike.t/1.55,0,1)*Math.PI):0
+ const slam=v.ripple?Math.exp(-abs(v.ripple.r)*.54):0
+ const hover=tier===2?.082*S(clock*2.6):0
+ const lift=tier===1?-.24*slam:0,shoulder=1.38+lift+hover
+ function rod(p,q,r,col,lit=0){bone(point(...p),point(...q),r,r,col,10,lit)}
+ function actuator(p,q,r){
+  rod(p,q,r*.54,0xb7c4c6)
+  rod(p,p.map((n,i)=>n*.39+q[i]*.61),r,dark)
+  part(...p,r*1.26,r*1.26,r*1.26,alloy,0,1)
+ }
+ function lens(i,h,j,d){
+  part(i,h,j,d,d,d*.63,dark,0,11)
+  part(i,h,j+d*.31,d*.72,d*.72,d*.16,alloy,0,11)
+  part(i,h,j+d*.41,d*.58,d*.58,d*.18,hot,1,7)
+  part(i,h,j+d*.49,d*.22,d*.22,d*.1,0xfffed9,1,1)
+ }
  if(tier===0){
- part(side*.86,1.9,-.34,.51,.77,.63,0x39271c,0,8)
- for(let k=0;k<3;k++)part(side*(.7+.16*k),2.31,-.28,.104,.52,.14,accent,1,3)
+  // Foreman: articulated twin howitzers on independent caterpillar belts.
+  let recoil=.21*clamp((v.cd-(v.h<22?.69:.91))/.21,0,1)
+  part(0,.72,0,1.26,.64,1.34,dark,0,9)
+  part(0,1.02,0,1.09,.22,1.08,alloy,0,10)
+  for(let side of [-1,1]){
+   let i=.63*side
+   part(i,.39,0,.5,.7,1.66,dark,0,12)
+   for(let k=0;k<18;k++){
+    let t=k*Math.PI/9+(v.stride||0)*1.8
+    let pad=[i,.38+.33*C(t),.77*S(t)]
+   limb([i-.276,pad[1],pad[2]],[i+.276,pad[1],pad[2]],.146,.179,0x384143,9)
+   part(i,pad[1]+.058*C(t),pad[2]+.065*S(t),.44,.05,.065,0x151a21,0,12)
+   }
+   for(let k=-1;k<=1;k++)rod([i,.38,k*.49],[i+side*.32,.38,k*.49],.38,alloy)
+   part(i,.82,-.02,.61,.27,1.63,0xc07824,0,9)
+   for(let k=-2;k<=2;k++)part(i+k*.097,.842,.803,.045,.118,.036,dark,0,9)
+   let hinge=[i,1.67,-.18],muzzle=[side*.83,2.04+.65*loading,.93-.67*loading-recoil]
+   part(i,1.54,-.19,.61,.92,.75,shell,0,9)
+   rod(hinge,muzzle,.39,alloy)
+   actuator([side*.87,1.25,.05],muzzle,.15)
+   let along=t=>hinge.map((n,k)=>n+(muzzle[k]-n)*t)
+   for(let k of [.16,.33,.76,.91])rod(along(k),along(k+.075),.46,dark)
+   rod(muzzle,along(1.04),.32,0x07090b)
+   rod(along(1.04),along(1.05),.21,loading>.3?hot:dark,loading>.3?1:0)
+   rod([side*.38,1.18,-.57],[side*.38,2.44,-.58],.16,dark)
+   part(side*.38,2.44,-.58,.166,.085,.166,hot,1,10)
+  }
+  lens(0,1.98,.16,.45)
+  part(0,2.14,.13,.68,.18,.65,0xe89b24,0,9)
  }else if(tier===1){
- limb([side*.49,1.7,-.3],[side*1.3,2.58,-.3],.29,.45,shell,8)
- for(let k=0;k<4;k++)part(side*(.86+k*.14),2.12+k*.13,-.06,.17,.39,.18,accent,1,8)
+  // Bone Press: diagonal pairs of legs brace for a ground strike.
+  part(0,1.12+lift,-.23,1.54,.84,1.35,metal,0,7)
+  for(let side of [-1,1])for(let fore of [-1,1]){
+   let t=cycle+(side===fore?0:Math.PI)
+   let step=max(0,S(t))*pace*(1-slam)
+   let hip=[side*.46,1.18+lift,fore*.29]
+   let joint=[side*(1+.18*slam),1.44+lift+.15*step,fore*.63]
+   let toe=[side*(.92+.2*slam),.16+.29*step,fore*.72+.2*C(t)*pace]
+   limb(hip,joint,.46,.44,shell,8);actuator(joint,toe,.31)
+   part(...joint,.54,.52,.55,0xb7ad92,0,7)
+   part(...toe,.45,.34,.54,dark,0,8)
+   for(let k=0;k<3;k++)part(toe[0],toe[1]+.18+.067*k,toe[2],.32,.037,.32,hot,1,10)
+   if(fore>0)lens(joint[0],joint[1],joint[2]+.18,.26)
+  }
+  for(let side of [-1,1]){
+   let jaw=.32+.13*pulse+.15*slam
+   limb([side*.46,1.75+lift,.16],[side*jaw,1.32,.68],.23,.24,0xd8c69a,8)
+   limb([side*jaw,1.32,.68],[side*.24,.89+lift,.72],.145,.16,0xebdfb7,6)
+   for(let k=0;k<3;k++)limb([side*.42,1.53,-k*.21],[side*(.7+.14*k),2.34-k*.12+lift,-.26-k*.24],.21,.24,0xc6bd9d,6)
+   lens(side*.19,1.85+lift,.34,.3)
+  }
  }else{
- for(let k=0;k<6;k++)part(side*(.38+.18*k),2.2+.14*k,-.52,.16,1.9-.2*k,.29,k%2?shell:accent,k%2?0:1,8)
- }}
- if(tier===2)for(let k=0;k<20;k++){
- let t=clock+k*Math.PI/10
- part(.91*S(t),2.46+.91*C(t),-.65,.16,.16,.16,accent,1,7)
- }}
+  // Director: suspended drive, gimballed halo and folding blade wings.
+  part(0,.97+hover,0,.92,.82,.86,dark,0,6)
+  for(let k=0;k<5;k++){
+   let d=.61-.072*k+.036*S(clock*6+k)
+   part(0,.69+hover-.095*k,0,d,.056,d,k%2?hot:alloy,k%2,10)
+  }
+  part(0,.29+hover,0,.18,.63+.11*pulse,.18,hot,1,7)
+  for(let k=0;k<22;k++){
+   let t=k*Math.PI/11+clock*.54
+   let orbit=t=>[1.01*S(t),1.86+hover+.99*C(t),-.48+.27*S(t+clock)]
+   rod(orbit(t),orbit(t+.25),k%3?.048:.092,k%3?hot:alloy,k%3?1:0)
+  }
+  for(let side of [-1,1]){
+   for(let k=0;k<6;k++){
+    let t=.29*k+.22*S(clock*2+k*.43)+.25*loading
+    let root=[side*.42,shoulder+.12,-.17],tip=[side*(.62+1.05*S(t)),shoulder+.32+1.16*C(t),-.51+.37*ready]
+    limb(root,tip,.175,.246,k%2?0x604872:0xd9cbbe,8)
+    rod(tip,[tip[0],tip[1]-.18,tip[2]+.12],.054,hot,1)
+   }
+   let gunY=1.04+hover+.23*S(clock*2+side)
+   actuator([side*.36,shoulder,0],[side*.74,gunY,.32],.14)
+   lens(side*.74,gunY,.49,.42+.1*ready)
+  }
+  part(0,2.01+hover,.04,.53,.78,.55,0xd8ccae,0,6)
+  lens(0,2.04+hover,.28,.37)
+ }
+ part(0,shoulder,0,1.12,.78,.78,shell,0,8)
+ for(let side of [-1,1]){
+  limb([side*.45,shoulder+.25,.15],[side*.26,1.27,.34],.23,.27,alloy,8)
+  if(!v.broken)part(side*.126,1.45,.4,.24,.44,.17,0xbb8042,0,9)
+ }
+ if(v.broken){
+  part(0,1.45,.39,.53,.53,.16,dark,0,11)
+  part(0,1.45,.49,.39,.39,.11,0x12eeff,1,7)
+  part(0,1.45,.56,.17,.17,.06,0xddffff,1,1)
+ }else part(0,1.45,.495,.42,.046,.028,hot,1,9)
+ continue
+ }
  let bulk=v.boss?1.45:sniper?.83:1.17
  part(0,.962+bob,0,.55*bulk,.32,.37,metal,0,7)
  part(0,1.23+bob,0,.475*bulk,.54,.357,0x151921,0,6)
@@ -2122,14 +2302,20 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  part(0,1.69+bob,-.207,.453,.297,.278,metal,0,8)
  part(.21,1.97+bob,-.221,.027,.575,.028,trim,0,6)
  part(0,1.73+bob,.051,.276,.29,.268,metal,0,6)
- if(!depth)part(0,1.938+bob,.31,v.boss?.76:sniper?.59:.63,v.boss?.77:.66,.52,metal,v.boss?7:sniper?6:2,7)
- part(0,1.919+bob,.076,.479,.52,.545,shell,0,7)
- part(0,1.904+bob,.192,.448,.303,.399,0x131d25,0,7)
- part(0,1.95+bob,.354,.383,.094,.093,0x0e1620,0,7)
- part(0,1.95+bob,.397,.32,.036,.029,eye,1,7)
- part(0,1.95+bob,.41,.087,.043,.022,0xffefbe,1,1)
- part(0,1.796+bob,.295,.261,.202,.166,metal,0,8)
- for(let j=-2;j<=2;j++)part(j*.036,1.801+bob,.38,.015,.084,.025,trim,0,1)
+ // Recessed visor with separate cheek plates and a jaw respirator.
+ let nod=.025*S(clock*2+v.r)+.026*stride
+ part(0,1.94+bob,.065,.506,.541,.528,metal,0,7)
+ part(0,2.046+bob,.071,.566,.314,.56,shell,0,8)
+ part(0,1.96+bob,.264,.457,.186,.213,0x0a1119,0,12)
+ part(0,1.78+bob,.29,.241,.19,.158,0x313942,0,6)
+ for(let side of [-1,1]){
+ limb([side*.232,1.953+bob,.246],[side*.126,1.745+bob,.318],.124,.124,shell,8)
+ limb([side*.24,2.047+bob,.245],[side*.024,1.987+bob,.38],.086,.08,trim,8)
+ part(side*.091+nod,1.948+bob,.363,.129,.049,.043,eye,1,7)
+ part(side*.089+nod,1.953+bob,.382,.05,.021,.012,0xffe6bb,1,7)
+ part(side*.115,1.786+bob,.354,.11,.11,.12,metal,0,13)
+ }
+ for(let k=-2;k<=2;k++)part(k*.027,1.795+bob,.375,.014,.102,.022,trim,0,10)
  for(let side of [-1,1]){
  if(sniper){
  limb([side*.29,1.65+bob,-.14],[side*.62,.45+bob,-.32+stride*.14],.4,.19,0x55174b,8)
@@ -2151,7 +2337,7 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  limb([side*.54,1.3+bob,-.25],[side*.85,2.35+bob,-.47],.19,.19,0x252630,3)
  part(side*.85,2.36+bob,-.47,.2,.085,.19,0xff5312,1,8)
  }
- limb([side*.17,2.02+bob,.12],[side*(v.boss?.6:.415),2.47+bob,.05],.155,.17,0xe3b57c,6)
+ limb([side*.16,2.06+bob,.12],[side*.26,2.24+bob,-.14],.098,.11,metal,6)
  part(side*.238,2.1+bob,.109,.148,.101,.17,0x812e1a,0,8)}
  let visor=sniper?0x982dc1:v.boss?0xffae25:0xff4520
  limb([side*.04,2.035+bob,.301],[side*.25,2.075+bob,.16],.108,.132,shell,8)
@@ -2160,9 +2346,9 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  limb([side*.054,1.55+bob,.342],[side*.34*bulk,1.64+bob,.255],.048,.047,visor,1)
  part(side*.314*bulk,1.05+bob,.153,.139,.231,.201,0x373435,0,8)
  if(sniper){
- part(0,1.958+bob,-.02,.67,.62,.537,0x302640,0,7)
+ part(0,1.958+bob,-.02,.61,.62,.52,0x302640,0,7)
  limb([side*.22,1.68+bob,-.09],[side*.57,.49+bob,-.32],.47,.19,0x423756,8)
- part(side*.128,1.972+bob,.397,.095,.105,.055,0xff58ff,1,3)}
+ part(side*.128,1.972+bob,.397,.125,.125,.11,metal,0,13);part(side*.128,1.972+bob,.459,.075,.075,.02,0xff58ff,1,11)}
  if(v.boss){
  limb([side*.49,1.61+bob,-.14],[side*.68,2.21+bob,-.29],.33,.29,0x621218,8)
  part(side*.73,1.15+bob,.49,.43,.38,.45,0xbb3517,0,8)
@@ -2170,6 +2356,8 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  for(let k of [-1,1])for(let n of [-1,1])part(side*.59+k*.094,1.871+bob+n*.084,.231,.121,.121,.11,visor,1,3)}
  let l=stride*side,lift=playing?.24*pace*max(0,side*C(cycle)):0
  let ankle=[side*.217,.142+lift,l*.346],knee=[side*(.22+.12*lift),.519+.38*lift,.134+l*.164+lift*.67],hip=[side*.178,.972+bob,.015]
+ limb([hip[0]*1.34,hip[1],hip[2]],[knee[0]*1.37,knee[1],knee[2]],.064,.069,trim,10)
+ limb([knee[0],knee[1],knee[2]-.082],[ankle[0],ankle[1],ankle[2]-.091],.103,.103,trim,10)
  limb(knee,hip,.311*bulk,.33,shell);limb(ankle,knee,.246*bulk,.282,metal)
  part(...knee,.276,.231,.294,trim,0,7)
  part(side*.219,knee[1],knee[2]+.094,.227,.255,.178,shell,0,8)
@@ -2227,33 +2415,43 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  let anim=ease(0,.19)-ease(.78,1),out=ease(.15,.39)-ease(.48,.74),bolt=ease(.65,.77)-ease(.79,.91)
  let tilt=[-.88,.58,1.05,-.47][gun]*anim
  let rollC=C(tilt),rollS=S(tilt)
- let y=-.385+.009*S(walk*2)+kick*.083+anim*[.214,.18,.206,.182][gun],r=scoped?0:-.215+anim*[.43,.26,-.32,.55][gun]
+ let y=(gun===3?-.445:-.377)+.009*S(walk*2)+kick*.083+anim*[.214,.18,.206,.182][gun],r=scoped?0:-.185+anim*[.43,.26,-.32,.55][gun]
+ const offsetX=scoped?0:[.271,.265,.261,.179][gun]
+ const breech=(gun===3?.94:.86)+kick*.025+anim*.16
  function weapon(i,h,j,w,b,d,col,mesh=0,l=0){
+ if(mesh===4)mesh=12
+ else if(mesh===3)mesh=11
+ else if(!mesh&&min(w,b,d)>.009)mesh=9
  let xx=i*rollC-h*rollS,yy=h*rollC+i*rollS
  if(anim){g.uniformMatrix3fv(basisLoc,false,[C(r)*rollC,rollS,-S(r)*rollC,-C(r)*rollS,rollC,S(r)*rollS,S(r),0,C(r)]);g.uniform1f(customLoc,1)}
- box((scoped?0:.31)+xx*C(r)+j*S(r)+.011*C(walk)*(scoped?0:1)-anim*.21,y+yy+.055*j*kick,.78+j*C(r)-xx*S(r)-kick*.14+anim*.16,w,b,d,col,r,l,mesh)
+ box(offsetX+xx*C(r)+j*S(r)+.011*C(walk)*(scoped?0:1)-anim*.21,y+yy+.055*j*kick,breech+j*C(r)-xx*S(r)-kick*.125,w,b,d,col,r,l,mesh)
  if(anim)g.uniform1f(customLoc,0)}
- let black=0x241e20,gray=0x85796e,accent=charge[gun]?0xffc319:gun?0xff5e26:0x42e6ff
+ let black=0x101921,gray=0x556271,accent=charge[gun]?0xffc319:gun?0xff5e26:0x42e6ff
  if(!gun){
  weapon(0,0,.04,.205,.21,.81,black,4)
- weapon(0,.024,-.211,.219,.176,.53,0x237663,4)
+ weapon(0,.024,-.211,.219,.176,.53,0x35554e,4)
  weapon(0,.087,-.265,.201,.054,.35,black,4)
  for(let side of [-1,1]){
  weapon(side*.11,.023,-.17,.048,.121,.211,gray,4)
  for(let j=0;j<5;j++)weapon(side*.132,.032,-.22+j*.021,.017,.068,.009,black)
  weapon(side*.091,.192,-.025,.037,.105,.128,gray,4)}
- // Open reflex bridge and three sequential burst indicators
- for(let side of [-1,1]){
- weapon(side*.102,.206,-.133,.032,.188,.075,0x22333c,4)
- weapon(side*.099,.2,-.176,.009,.107,.008,accent,4,1)}
- weapon(0,.303,-.133,.23,.03,.075,0x314551,4)
- weapon(0,.209,-.133,.016,.016,.018,accent,1,1)
+ // Recessed aperture, concentric seals and elevation drum.
+ weapon(0,.219,-.139,.218,.195,.128,black,14)
+ weapon(0,.219,-.198,.213,.188,.029,0x586471,15)
+ weapon(0,.219,-.207,.169,.151,.016,black,15)
+ weapon(0,.219,-.081,.012,.012,.016,accent,1,1)
+ weapon(-.116,.216,-.138,.056,.072,.067,black,13)
+ weapon(-.116,.216,-.175,.039,.05,.008,gray,11)
+ for(let k=0;k<3;k++)weapon(-.11,.21,-.12-k*.015,.074,.046,.007,gray,11)
  weapon(0,.108,-.315,.185,.058,.08,black,4)
  for(let k=-1;k<=1;k++)weapon(k*.048,.116,-.357,.034,.02,.007,burstLeft&&k>=burstLeft-1?gray:accent,4,1)
- weapon(0,.073,.04,.22,.082,.69,0x9dad73,4)
+ weapon(0,.073,.04,.22,.082,.69,0x4a574a,4)
  weapon(0,.02,.58,.094,.094,.51,gray,3)
  weapon(0,.02,.8,.135,.135,.18,black,3)
- for(let i=0;i<14;i++)weapon(0,.129,.44-i*.046,.165,.026,.021,gray)
+ for(let i=0;i<14;i++)weapon(0,.129,.44-i*.046,.153,.023,.024,black,12)
+ weapon(0,.069,.56,.159,.14,.54,0x27343b,13)
+ for(let k=0;k<7;k++)weapon(0,.069,.386+k*.044,.175,.157,.026,black,15)
+ for(let i of [-1,1])weapon(.065*i,.052,-.472,.037,.037,.014,gray,11)
  for(let i=0;i<6;i++)weapon(-.112,.071,.092+i*.049,.01,.026,.032,black)
  weapon(-.107,.01,-.134,.018,.037,.19,accent,0,1)
  weapon(0,-.127,.38,.24,.18,.27,0x594835,1)
@@ -2263,8 +2461,14 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  if(anim)weapon(-.065,-.268-out*.32,.025,.219,.169,.22,0x5b4832,1)
  }else if(gun===2){
  weapon(0,.027,-.02,.214,.172,.67,0x232832,4)
- weapon(0,.084,.016,.226,.088,.629,0xf69e18,4)
- weapon(0,.026,-.347,.215,.176,.086,0xf4ab21,7)
+ weapon(0,.084,.016-.092*kick,.226,.088,.629,0x9a6928,4)
+ weapon(0,.132,.012-.092*kick,.127,.019,.49,black,12)
+ for(let k=0;k<8;k++)weapon(0,.14,.205-.031*k,.116,.021,.016,gray,12)
+ for(let side of [-1,1]){
+ weapon(side*.067,.149,-.216,.039,.065,.085,black,12)
+ weapon(side*.067,.161,-.261,.018,.018,.006,0xfaffac,11,1)
+ }
+ weapon(0,.026,-.347,.215,.176,.086,0x886024,7)
  weapon(0,.025,-.39,.173,.129,.032,black,4)
  for(let k=0;k<5;k++)weapon(-.06+.03*k,.027,-.411,.016,.069,.01,ammo[gun]/cap[gun]>k*.2?0xbeff29:gray,0,1)
  for(let side of [-1,1]){
@@ -2288,7 +2492,7 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  for(let side of [-1,1]){
  weapon(side*.149,.043,-.187,.093,.185,.489,0xe0e8f4,8)
  for(let k=0;k<4;k++)weapon(side*.149,.015+k*.027,-.429,.057,.013,.021,cd<k*.25?0x7cf7ff:0x403453,4,1)}
- weapon(0,.251,-.19,.313,.313,.14,0xdce2ea,3)
+ weapon(0,.251,-.19,.288,.288,.14,0x333f4a,13)
  weapon(.131,.251,-.14,.127,.123,.122,black,1)
  weapon(0,.388,-.123,.109,.089,.11,black,4)
  let pull=ease(.16,.33)-ease(.65,.86)
@@ -2302,26 +2506,35 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  weapon(side*.13,.128,.385,.025,.021,1.06,0x68dafa,0,1)
  for(let j=0;j<9;j++)weapon(side*.145,.04,-.18+.056*j,.048,.16,.026,black)}
  weapon(0,.18,.023,.12,.17,.29,black)
- weapon(0,.251,-.03,.223,.223,.52,gray,3)
- for(let j=0;j<8;j++)weapon(0,.251,-.29+.022*j,.239,.239,.016,black,3)
- weapon(0,.251,-.302,.192,.192,.022,0x281e44,3)
- weapon(0,.251,-.316,.131,.131,.016,0x743eba,3)
- weapon(0,.251,-.325,.024,.024,.013,0x95ffff,3,1)
+ weapon(0,.251,-.03,.216,.216,.52,gray,13)
+ for(let j=0;j<5;j++)weapon(0,.251,-.288+.026*j,.25,.25,.022,black,15)
+ weapon(0,.251,-.318,.259,.259,.063,0x18222e,14)
+ weapon(0,.251,-.347,.246,.246,.018,gray,15)
+ weapon(0,.251,-.339,.193,.193,.019,0x143651,11,1.6)
+ weapon(0,.251,-.354,.188,.188,.012,black,15)
+ for(let k=0;k<12;k++){
+ let a=k*Math.PI/6
+ weapon(.111*C(a),.251+.111*S(a),-.357,.006,.008,.006,k%3?0x667484:0xffdb85,1)
+ }
+ weapon(-.147,.251,-.186,.079,.104,.091,black,13)
+ weapon(0,.383,-.16,.097,.07,.095,gray,10)
  }else{
- weapon(0,0,-.084,.325,.221,.42,0x974222,4)
+ weapon(0,0,-.084,.325,.221,.42,0x453227,4)
  weapon(0,-.012,-.227,.29,.168,.32,0x503126,4)
  weapon(0,.038,-.156,.34,.09,.07,black,4)
  for(let j=0;j<5;j++)weapon(0,-.043,-.244-j*.026,.297,.117,.01,0x261e18,4)
  for(let side of [-1,1]){
- weapon(side*.081,.074,.302,.156,.156,.97,gray,3)
+ weapon(side*.081,.074,.302,.156,.156,.97,0x35434d,13)
+ for(let k=0;k<5;k++)weapon(side*.081,.074,.24+k*.042,.161,.161,.016,0x192127,15)
  for(let j of [-.15,.13,.48,.51,.54,.65,.78])weapon(side*.081,.074,j,.17,.17,.046,black,3)
  let extraction=side<0?ease(.12,.26)-ease(.33,.54):ease(.29,.46)-ease(.57,.77)
  weapon(side*.081,.074,-.188-extraction*.199,.115,.115,.022,0xc79144,3)
  if(extraction>0)weapon(side*.081,.074,-.177-extraction*.099,.107,.107,.199*extraction,0xa33927,3)
  weapon(side*.081,.074,-.2-extraction*.199,.042,.042,.02,black,3)}
  for(let k=0;k<3;k++){
- weapon(-.177,.015,-.21+k*.083,.07,.172,.07,0xb53119,1)
- weapon(-.177,.095,-.21+k*.083,.073,.047,.074,0xfec75a,4)}
+ weapon(-.177,.015,-.21+k*.083,.07,.172,.07,0x922d1a,10)
+ weapon(-.177,.095,-.21+k*.083,.073,.047,.074,0xc5944a,10)
+ weapon(-.177,.121,-.21+k*.083,.032,.008,.032,gray,10)}
  weapon(0,.156,.39,.032,.02,.67,black)
  weapon(0,.18,.69,.031,.047,.035,accent,0,1)
  let pump=.4-.19*bolt-.22*max(0,S((.78-cd)*7))*(cd>.31?1:0)
@@ -2329,8 +2542,19 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  for(let j=0;j<7;j++)weapon(0,-.084,pump-.16+j*.05,.38,.157,.024,black)
  weapon(-.163,-.08,pump,.19,.18,.28,0x443d38,1)
  }
- for(let k=0;k<4;k++)weapon(gun?-.159:-.106,gun?-.088:-.097,.25+k*.051,.088,.159,.059,0x453c33,4)
- weapon(-.096,-.228,.157,.184,.35,.36,0x4d5140,4)
+ // Support glove: curled finger joints, palm, knuckle guards and a wrist cuff.
+ let grip=[-.13,-.184,-.123,-.162][gun],travel=gun===1?-.19*bolt-.21*max(0,S((.78-cd)*7))*(cd>.31?1:0):0
+ let glove=0x292c2b
+ for(let k=0;k<4;k++){
+ let j=.24+.053*k+travel,h=-.056-.011*abs(k-1.6)
+ weapon(grip,h,j,.066,.136,.055,glove,7)
+ weapon(grip+.018,h+.061,j,.067,.067,.052,0x433e35,7)
+ weapon(grip-.021,h-.012,j,.035,.059,.044,0x544d40,8)
+ }
+ weapon(grip+.018,-.15,.29+travel,.18,.21,.27,glove,7)
+ weapon(grip+.044,-.228,.157+travel,.193,.315,.298,0x384039,6)
+ weapon(grip+.036,-.199,.157+travel,.207,.073,.29,0x181f21,9)
+ weapon(grip-.067,-.193,.15+travel,.026,.062,.09,gray,9)
  if(flash>0)for(let j of gun===1?[-.08,.08]:[0]){
  let muzzle=gun===2?.65:1,hot=[0x65efff,0xff5323,0xffbc18,0xb763ff][gun],size=[.16,.228,.125,.244][gun]*min(1,flash*19)
  for(let k=0;k<7;k++){

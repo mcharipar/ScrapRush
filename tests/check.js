@@ -2,14 +2,14 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
-check(AUDIO.length===calls.length+5+radioLines.length+fatalLines.length,'every call has audio')
+check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length,'every call has audio')
 for(let k=0;k<12;k++){
  let previous=lastCall,cycle=calls.map(()=>nextCall())
  check(cycle[0]!==previous&&new Set(cycle).size===calls.length,'radio shuffle')
 }
 for(let [i,key] of ['HOUND','SNIPER','FUEL BLAST','WALKER MORTAR','DRONE','MEDIC','WALKER','TROOPER','SHOCKWAVE'].entries()){
  check(deathCall(key)[0]===19+i,'cause '+key)
- check(deathCall(key)[0]<11,'repeat variety')
+ let fallback=deathCall(key)[0];check(fallback<11||fallback>=36,'repeat variety')
 }
 check(navRows().flat().includes($('fullscreen')),'screen option')
 
@@ -19,7 +19,7 @@ for(let m=0;m<4;m++){
 
  const target={x,y:1.65,z:z+2.5,h:26,full:26,kind:'trooper',r:1,cd:1}
  bots=[target];pad();pad(1)
- check(build.usedGL&&build.grenade,'square fires grenade')
+ check(build.usedGL&&build.grenade,'square fires grenade');check(chatter?.id===11,'grenade quip');silenceRadio()
  stepGrenade(.03);draw();stepGrenade(.1)
  check(!build.grenade&&target.h<15,'grenade impact')
  pad();pad(1);pad();check(!build.grenade,'one per round')
