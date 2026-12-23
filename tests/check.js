@@ -6,6 +6,25 @@ check(navRows().flat().includes($('fullscreen')),'screen option')
 
 for(let m=0;m<4;m++){
  showPanel('rig');choose(m,false);check(gun===m&&hp===(m===1?135:100),'class '+m)
+ if(m===0){
+
+ const target={x,y:1.65,z:z+2.5,h:26,full:26,kind:'trooper',r:1,cd:1}
+ bots=[target];pad();pad(1)
+ check(build.usedGL&&build.grenade,'square fires grenade')
+ stepGrenade(.03);draw();stepGrenade(.1)
+ check(!build.grenade&&target.h<15,'grenade impact')
+ pad();pad(1);pad();check(!build.grenade,'one per round')
+ sendWave();check(build.usedGL,'no grenade between waves')
+ bots=[];spawn();check(!build.usedGL,'new round grenade')
+ let v={...target,x:0,z:-10,kind:'sniper',blinkIn:0,cd:2}
+ bots=[v]
+ check(sniperBlink(v,.03)&&v.blink,'telegraph')
+ let start=[v.x,v.z]
+ draw();sniperBlink(v,.34);draw()
+ check(safeSpot(v,v.x,v.z)&&H(v.x-start[0],v.z-start[1])>3.9,'short teleport')
+ sniperBlink(v,.4);check(!v.blink&&v.cd>=1.1,'blink recovery')
+ wave=0;bots=[];spawn()
+ }
  check(reserve.filter(Boolean).length===2&&ammo.filter(Boolean).length===2,'pair')
  swap(otherGun());check(gun===pairs[m][1],'secondary')
  for(let k=0;k<4;k++)if(!kit().includes(k)){swap(k);check(gun===pairs[m][1],'locked')}
@@ -149,7 +168,8 @@ for(let seed=1;seed<=8;seed++){
  }}
 check(signatures.size===96&&platformSet.size===96,'repeat')
 build.seed=0;reset();bots=[];clockLeft=40
-let dummy={kind:'sniper',cd:20,r:0,x:15,z:14,y:1.59,h:10}
+// Keep the projectile speed fixture stationary during platform checks.
+let dummy={kind:'sniper',blinkIn:Infinity,cd:20,r:0,x:15,z:14,y:1.59,h:10}
 bots=[dummy];x=19.8;z=7;jump();for(let k=0;k<24;k++){update(.02);check(altitude<=.951,'head collision '+altitude)}
 down();x=17;z=7;altitude=2;move(1,0);check(x===17,'side')
 altitude=0;x=16;z=7;hop();for(let k=0;k<15;k++)move(.25,0);down();check(altitude===3.05&&!jumps,'low '+altitude)

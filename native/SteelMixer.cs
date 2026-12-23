@@ -31,7 +31,11 @@ class Voice {public int id,pos;}
 static List<Voice> voices=new List<Voice>();
 static bool started;
 public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
-static short[][] audio=new short[10][];
+public static volatile int track;
+static short[][] audio=new short[12][];
+static int current;
+static double fade=1;
+static double[] low=new double[2];
 public static void Tick(int i,int f){
 lock(voices){
  if(i==0&&mode==0)return;
@@ -45,7 +49,7 @@ static void Mix(){
  int hs=Marshal.SizeOf(typeof(Header)),frames=384;
  IntPtr[] headers=new IntPtr[3],blocks=new IntPtr[3];
  try{
- for(int i=1;i<=9;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
+ for(int i=1;i<=11;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
  reader.BaseStream.Position=44;byte[] raw=reader.ReadBytes((int)reader.BaseStream.Length-44);audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);}
  Format fmt=new Format{tag=1,ch=2,rate=22050,bytes=88200,align=4,bits=16};
  if(waveOutOpen(out h,-1,ref fmt,IntPtr.Zero,IntPtr.Zero,0)!=0)return;
@@ -69,10 +73,20 @@ static void Mix(){
  beat+=(rhythm-beat)*.00017;
  lead+=(grit-lead)*.00015;
  climax+=(top-climax)*.00018;
+ int target=mode==1?0:track;
+ if(current!=target){
+  fade-=.0003;
+  if(fade<=0){current=target;pos=0;fade=0;low[0]=low[1]=0;}
+ }else fade=Math.Min(1,fade+.00022);
  for(int ch=0;ch<2;ch++){
- double a=audio[1][pos]*volume+audio[7][pos]*beat+audio[8][pos]*lead+audio[9][pos]*climax;
- mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a));
- if(++pos==audio[1].Length)pos=0;
+ double a;
+ if(current!=0){
+  double sample=audio[9+current][pos];
+  low[ch]+=(sample-low[ch])*.16;
+  a=(low[ch]+(sample-low[ch])*(.16+.72*beat+.12*climax))*(volume+.13*lead);
+ }else a=audio[1][pos]*volume+audio[7][pos]*beat+audio[8][pos]*lead+audio[9][pos]*climax;
+ mix[p+ch]=(short)Math.Max(-31000,Math.Min(31000,a*fade));
+ if(++pos==audio[current==0?1:9+current].Length)pos=0;
  }}
  for(int j=voices.Count-1;j>=0;j--){
  Voice v=voices[j];short[] samples=audio[v.id];

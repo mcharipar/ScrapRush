@@ -15,6 +15,14 @@ On death, watch the last three seconds of your run with a slow-motion finish. Th
 - **Continue** unlocks at 5,000 points and can be used once per run, even across saves. It restarts the current round at wave one with the same class and upgrades. Health, kills and points return to their round-start values. Older saves without a round-start record restart with full health and zero points and kills if you retry that round.
 - **End Run** keeps the final score and opens name entry if you made the top ten.
 
+## Grenade launcher and snipers
+
+Every class carries one grenade per round, shared across all three waves. Press **Square** on DualSense, **X** on Xbox, **Y** on Switch or **G** on keyboard. Aim slightly above a distant cluster. The grenade arcs and explodes on impact with a 7 m blast radius. It can ignite fuel crates.
+
+Snipers can teleport a short distance between shots. A violet ring shows the landing spot. They cannot blink during their laser lock.
+
+The score rotates between Metalmania, Foundry and Redline. The latter two are original AI-generated instrumental metal tracks mixed dynamically in game.
+
 ## Fuel crates and walker attacks
 
 Shoot red crates with glowing crosses to detonate their fuel once per round. The frame remains solid. Robots within 7 m take 12 damage. Keep at least 5 m away to avoid taking 14 damage yourself.

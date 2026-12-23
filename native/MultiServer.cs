@@ -92,7 +92,7 @@ var rank=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"score
 if(rank.Success){board=Extras.Scores(rank.Groups[1].Value);pad=true;}
 var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-6])/([0123478])/([0-3])/([01])/([0-4])/([0-9]{1,3})/(-?[0-9]{1,9}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
 int trigger=int.Parse(match.Groups[5].Value),audioMode=int.Parse(match.Groups[3].Value);
-Extras.heat=Math.Min(100,int.Parse(match.Groups[6].Value));Extras.Tick(audioMode,trigger<3?trigger:trigger+1);
+int music=int.Parse(match.Groups[6].Value);Extras.track=Math.Min(2,music/101);Extras.heat=music%101;Extras.Tick(audioMode,trigger<3?trigger:trigger+1);
 if(fx==3)Extras.Tick(audioMode,3);
 int target=int.Parse(match.Groups[7].Value);
 if(target!=MultiPad.target){Direct.Effect(0,-1);MultiPad.target=target;}
