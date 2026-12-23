@@ -6,6 +6,19 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ![Scrap Rush combat](docs/robots.png)
 
+## Armor and weapon evolutions
+
+Troopers and walkers shed their chest plates at 60% health. Aim for the cyan core for double damage. Watch for troopers circling to flank you while another closes in.
+
+Pick both upgrades for a weapon during a run to unlock its evolution automatically.
+
+| Weapon | Upgrades | Evolution |
+|---|---|---|
+| ARC-9 | Triad + Gyro mount | Chain Reaction arcs from the final burst hit to another visible robot within 8 m for 4 damage. |
+| Breach | Flechettes + Full choke | Piledriver interrupts targets for 0.65 seconds. Walkers resist it. |
+| Wasp | Slipstream + Stinger | Recycler loads up to 6 rounds from reserve on a direct kill. |
+| Lance | Shockwave + Sabot | Null Field destroys hostile projectiles within 7 m of each robot hit. |
+
 ## Controls
 
 | Action | Keyboard and mouse | DualSense | Xbox | Switch |

@@ -190,7 +190,7 @@ function displayPanel(){
  $('stats').textContent=shop?rigs[build.rig][0]+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
  $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=(shop?mods:rigs)[id]
  if(!shop){let a=rigs[id];return `<button style="--hot:${a[6]}" class="${cursor===j?'active':''}"><small>0${id+1} / ${a[1]}</small><img src="${faces[id].toDataURL()}" alt=""><strong>${name}</strong><b>${pairs[id].map(k=>namesGun[k]).join(' + ')}</b><span>${a[4]}</span><span>${a[5]}</span></button>`}
- return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=18?'  /  '+namesGun[Math.floor((id-18)/2)]:'')+'</small><strong>'+name+'</strong><span>'+desc+'</span><b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
+ return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=18?'  /  '+namesGun[Math.floor((id-18)/2)]:'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>choose(i,true))
  $('actions').innerHTML=shop?'':label('<button id=cancel>○ BACK</button>')
  if(!shop){$('cancel').onclick=cancelRig;Array.from($('cards').children).forEach(btn=>btn.onpointerenter=()=>{if(panel==='rig')highlight(btn)})}
@@ -225,9 +225,73 @@ function nearest(front=true){
  if(visible){target=v;best=score}}
  return target
 }
+const evolutions=[
+ ['CHAIN REACTION','Burst finisher arcs to a second robot within 8 m for 4 damage.'],
+ ['PILEDRIVER','Each shell interrupts nearby targets hit for 0.65s. Walkers resist.'],
+ ['RECYCLER','Direct kills return up to 6 rounds to the magazine from reserve.'],
+ ['NULL FIELD','Rail impacts erase hostile shots within 7 m.']]
+function evolved(n){return countMod(18+n*2)&&countMod(19+n*2)}
+function upgradeHint(id){
+ if(id<18)return ''
+ let [title,effect]=evolutions[(id-18)>>1]
+ return '<span style="color:#ffce73">'+(countMod(id^1)?'UNLOCK ':'ADD '+mods[id^1][0].toUpperCase()+' FOR ')+title+' · '+effect+'</span>'
+}
+function armored(v){return v.boss||v.kind==='trooper'}
+let combatMsg='',combatTime=0
+function announceHit(msg){combatMsg=msg;combatTime=.62}
+function arcTarget(v){
+ let best=null,range=8
+ for(let u of bots){
+ if(u===v)continue
+ let dx=u.x-v.x,dy=u.y-v.y,dz=u.z-v.z,d=H(dx,dy,dz)
+ if(d>range)continue
+ let clear=true
+ for(let t=.2;t<d;t+=.2)if(obstruction(v.x+dx*t/d,v.y+dy*t/d,v.z+dz*t/d)){clear=false;break}
+ if(clear){range=d;best=u}
+ }
+ return best
+}
+function evolveHit(v,n){
+ if(n===0){
+ let u=arcTarget(v)
+ if(!u)return
+ for(let i=0;i<22;i++){
+ let t=i/22
+ particles.push({x:v.x+(u.x-v.x)*t,y:v.y+(u.y-v.y)*t+.1*S(i*5),z:v.z+(u.z-v.z)*t,a:0,b:1,d:0,t:.13,arc:true})
+ }
+ harm(u,4);note(1320,.14,.06,'sawtooth',96)
+ }else if(n===1){
+ if(v.h<=0||v.boss)return
+ v.stunned=.65;v.cd=max(v.cd,.36);v.lock=null
+ }else if(n===2){
+ if(v.h>0)return
+ let refund=min(6,reserve[n],cap[n]-ammo[n])
+ if(!refund)return
+ ammo[n]+=refund;reserve[n]-=refund
+ }else{
+ let before=shots.length
+ shots=shots.filter(q=>{
+ if(H(v.x-q.x,v.y-q.y,v.z-q.z)>7)return true
+ sparks(q.x,q.y,q.z,6);return false})
+ if(before===shots.length)return
+ }
+ announceHit(evolutions[n][0])
+}
+function coreHit(v,a,b){
+ if(!v.broken)return false
+ let scale=v.boss?1.64:1,dx=v.x-x,dz=v.z-z
+ let d=H(dx,dz),forward=dx*S(a)+dz*C(a)-.4*scale
+ let vertical=(v.base||0)+1.45*scale-eyeHeight()
+ return d>0&&forward>0&&H(dx*C(a)-dz*S(a),vertical*C(b)-forward*S(b))<.26*scale
+}
 function harm(v,amount){
  if(!bots.includes(v))return
  v.hurt=.12;hit=.12;v.ice=countMod(13)?2:0;v.h-=amount
+ if(armored(v)&&!v.broken&&v.h>0&&v.h<=v.full*.6){
+ v.broken=true;announceHit('PLATE OFF  /  AIM FOR CYAN')
+ note(210,.16,.09,'square',48);sparks(v.x,v.y,v.z,13)
+ for(let i=-1;i<=1;i++)particles.push({x:v.x,y:v.y,z:v.z,a:i*4,b:4,d:2,t:.65,plate:true})
+ }
  if(v.h>0)return
  bots.splice(bots.indexOf(v),1);burst(v);kills++;combo=chain>0?combo+1:1;chain=3.35
  if(combo%3===0){points+=50;bonus=1.65}
@@ -870,7 +934,7 @@ let keys={},playing=false,paused=false,fire=false,ac,tm=0,x,z,yaw,pitch,hp,wave,
 const cover=[[-6,-6],[6,-6],[-6,6],[6,6],[0,1],[-11,0],[11,0]],cap=mag.slice()
 function tone(freq,len=.1,end=55,type='sawtooth'){if(!ac)return;let o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(end,ac.currentTime+len);a.gain.value=.055;a.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+len);o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
 function spawn(){turnTime=turnLock=0;altitude=rise=jumps=0;slideLeft=tapLeft=burstLeft=0;dash=0;combo=chain=bonus=evade=indicator=0;
- charge=[0,0,0,0];miss=false;tagTime=kick=0;wave++;stage=1;arena=Math.floor((wave-1)/2);sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
+ charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;stage=1;arena=Math.floor((wave-1)/2);sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
  {
 x=0;z=-17.8;yaw=pitch=0;generateArena()}
  sendWave()
@@ -1104,13 +1168,20 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  if(countMod(11)&&build.coil<=0){build.coil=3;ring=.45;for(let v of [...bots])if(H(x-v.x,z-v.z)<6)harm(v,3*countMod(11))}
  if(countMod(12)&&build.turret<=0){let t=nearest(true);if(t){build.turret=1;beam={...t,life:.16};harm(t,2*countMod(12));note(920,.09,.04,'sine',220)}}
 
+ const evoHits=new Set()
  if(!gun)burstLeft=burstLeft?burstLeft-1:min(2,ammo[0]-1)
  let damage=[!burstLeft&&countMod(18)?3.36:1.92,1,slideLeft&&countMod(22)?1.68:.84,11][gun]*(gun!==1&&countMod(2)?.7:1)*(charge[gun]>0?2:1)*(1+.18*countMod(0))*(build.rig===3&&(aim||zoom)?1.4:1)*(rand()<.10*countMod(3)?2:1);charge[gun]=max(0,charge[gun]-1);kick=[.32,1,.16,1.22][gun];cd=[burstLeft?.064:countMod(19)?.255:.34,.78,.045,1.32][gun]/(1+.16*countMod(1));flash=.085;ammo[gun]--;fired=gun+1;pulse([1,2,7,8][gun]);sample([0,1,3,4][gun],1,.05,.985+rand()*.03)
  for(let i=0;i<(gun===1?12+3*countMod(2)+4*countMod(20):1+countMod(2));i++){
  let spread=throughScope()?.0007:[.005,countMod(21)&&(zoom||aim)?.121:.22,zoom||aim?.055:.123,.085][gun],pierced=new Set()
  let a=yaw+(rand()-.5)*spread,b=pitch+(rand()-.5)*spread
  for(let j=.1;j<68;j+=.15){let X=x+j*S(a)*C(b),Z=z+j*C(a)*C(b),y=eyeHeight()+j*S(b);if(obstruction(X,y,Z)){if(i<2)sparks(X,y,Z,6);break}
- let v=bots.find(v=>!pierced.has(v)&&H(v.x-X,v.z-Z,v.y-y)<(v.boss?1.52:v.kind==="hound"?.82:.92));if(v){sparks(X,y,Z,5);harm(v,damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
+ let v=bots.find(v=>!pierced.has(v)&&H(v.x-X,v.z-Z,v.y-y)<(v.boss?1.52:v.kind==="hound"?.82:.92));if(v){sparks(X,y,Z,5)
+ let core=coreHit(v,a,b)
+ if(core){announceHit('CORE HIT  /  2×');sparks(X,y,Z,9)}
+ harm(v,(core?2:1)*damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
+ if(evolved(gun)&&(!burstLeft||gun!==0)&&!evoHits.has(v)){
+ evoHits.add(v);evolveHit(v,gun)
+ }
  if(gun===3){sparks(X,y,Z,19);for(let u of [...bots])if(!pierced.has(u)&&H(u.x-X,u.z-Z)<(countMod(24)?6:4.2))harm(u,damage*(countMod(25)?.6:.43))};if(gun!==3||pierced.size===3+2*countMod(25))break}}
  }pitch=min(1.23,pitch+[countMod(19)?.0015:.003,.043,.002,.098][gun]*(zoom||aim?.55:1));if(!ammo[gun]&&reserve[gun])loadGun()
 }
@@ -1127,7 +1198,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  let danger=shots.filter(q=>H(q.x-x,q.z-z)<9).length
  let pressure=bots.length?min(1,.055+.009*wave+.036*(stage-1)+.012*min(9,bots.length)+.109*min(close,5)+.073*min(danger,5)+.21*combat+.18*min(1,apm/190)+(bots.some(v=>v.boss)?.29:0)+(hp<30?.1:0)+(chain>0?.033*min(combo,4):0)):0
  intensity+=(pressure-intensity)*(1-Math.exp(-dt*(pressure>intensity?5:.87)))
- chain-=dt;bonus-=dt;evade-=dt;indicator-=dt;tagTime-=dt;kick*=Math.exp(-dt*(gun?9:19));tm+=dt;particles=particles.filter(q=>{q.x+=q.a*dt;q.z+=q.d*dt;q.y+=q.b*dt;q.b-=18*dt;return (q.t-=dt)>0}) ;cd-=dt;dash-=dt*(dash>2.34?1:1+.2*countMod(10));flash-=dt;red-=dt;hit-=dt;notice-=dt
+ combatTime-=dt;chain-=dt;bonus-=dt;evade-=dt;indicator-=dt;tagTime-=dt;kick*=Math.exp(-dt*(gun?9:19));tm+=dt;particles=particles.filter(q=>{q.x+=q.a*dt;q.z+=q.d*dt;q.y+=q.b*dt;q.b-=18*dt;return (q.t-=dt)>0}) ;cd-=dt;dash-=dt*(dash>2.34?1:1+.2*countMod(10));flash-=dt;red-=dt;hit-=dt;notice-=dt
  if(reload>0&&(reload-=dt)<=0){refill();miss=false;reload=0;noise(.11,6500,.42);setTimeout(()=>noise(.13,3200,.35),110)}
  let a=mx+(keys.KeyD||0)-(keys.KeyA||0),b=my+(keys.KeyW||0)-(keys.KeyS||0)
  if(jumps){
@@ -1148,10 +1219,20 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  walk+=H(x-ox,z-oz)*1.8;build.coil-=dt;build.turret-=dt;if(cd<=0&&!reload&&(fire||pfire||burstLeft))shoot()
  ring=max(0,ring-dt);if(beam&&(beam.life-=dt)<0)beam=null
  for(let v of bots){let oldX=v.x,oldZ=v.z;v.y=v.kind==="hound"?.8+(v.air||0):v.boss?1.65:v.scout?v.y:(v.base||0)+(v.kind==='sniper'?1.59:1.22);let climbing=v.scout&&fly(v,dt);v.hurt-=dt
+ if(v.stunned>0){v.stunned-=dt;v.pace=0;continue}
  let A=x-v.x,B=z-v.z,D=max(.1,H(A,B)),f=clamp(D-(v.scout?3:v.boss?7:5),-3,v.scout?4.8:2.9),s=(v.r%2>1?1:-1)*(v.scout?3:1.8)+S(tm*2+v.r)
  let hidden=false
  for(let t=.01;t<1;t+=.2/max(D,abs(eyeHeight()-v.y)))if(obstruction(v.x+A*t,v.y+(eyeHeight()-v.y)*t,v.z+B*t)){hidden=true;break}
  if(hidden){s=(v.r%2>1?1:-1)*4.3;f=2.1;v.cd=max(v.cd,.34)}
+ // With a partner in front, take a side lane instead of stacking behind it.
+ if(!hidden&&v.kind==='trooper'&&!v.base&&D>5&&D<19){
+ let lead=bots.find(u=>u!==v&&u.kind==='trooper'&&H(x-u.x,z-u.z)<D-1&&
+ ((x-u.x)*A+(z-u.z)*B)>.82*D*H(x-u.x,z-u.z))
+ if(lead){
+ let side=(lead.x-v.x)*B-(lead.z-v.z)*A
+ s=(side>0?-1:1)*3.6;f=min(f,1.85)
+ }
+ }
  if(!hidden&&v.kind==='hound'){f=D>1.32?6.1:0;s=D>3?S(tm*5+v.r):0}
  if(!hidden&&v.kind==='sniper'){f=v.cd<.68?0:clamp(D-12,-2.7,1.4);s=v.cd<.9?0:1.1*S(tm+v.r)}
  if(v.kind==='medic'){
@@ -1304,7 +1385,9 @@ if(!depth){g.uniform1f(terrain,sector===1?2:1)
  box(X,7,Z,5,2,5,steel);box(X,8.1,Z,5.6,.25,5.6,dark);box(X,9.8,Z,.13,4,.13,dark);box(X,11.8,Z,.32,.32,.32,0xff3311,0,1)
  for(let a of [-1,1]){box(X,7.4,Z+a*2.52,4,.45,.07,teal,0,1);box(X+a*2.52,7.4,Z,.07,.45,4,teal,0,1)}
 }
-for(let q of particles)if(q.spark){if(!depth)box(q.x,q.y,q.z,.028,.028,.27,q.t>.21?0xffeb9b:0xff6b21,Math.atan2(q.a,q.d),1,3)}
+for(let q of particles)if(q.arc)box(q.x,q.y,q.z,.105,.105,.105,0x62faff,0,1)
+else if(q.plate)box(q.x,q.y,q.z,.32,.29,.07,0xb39064,q.t*16)
+else if(q.spark){if(!depth)box(q.x,q.y,q.z,.028,.028,.27,q.t>.21?0xffeb9b:0xff6b21,Math.atan2(q.a,q.d),1,3)}
 else box(q.x,q.y,q.z,.14,.095,.17,q.t>.42?0xf88423:0x3f444a,q.t*12,q.t>.42?1:0,4)
 for(let [a,b,w,d,h] of decks){
  let neon=h>4?0xff8d12:0x30f2de
@@ -1554,8 +1637,19 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  for(let k=0;k<4;k++)part(0,1.015+bob+k*.078,.148,.423*bulk,.095,.115,trim,0,8)
  part(0,1.44+bob,0,.897*bulk,.59,.542,shell,0,8)
  part(0,1.49+bob,.198,.65*bulk,.398,.255,metal,0,6)
+ if(armored(v)){
+ if(v.broken){
+ part(0,1.44+bob,.37,.44,.36,.11,0x091e27,0,7)
+ part(0,1.44+bob,.44,.32,.29,.07,0x00eaff,1,7)
+ part(0,1.44+bob,.49,.16,.15,.04,0xcfffff,1,7)
+ }else{
+ for(let side of [-1,1]){
+ part(.16*side,1.44+bob,.37,.30,.39,.12,0xa67745,0,8)
+ part(.16*side,1.44+bob,.44,.22,.05,.02,0xffbe47,1,0)
+ }}
+ }else{
  part(0,1.423+bob,.328,.158,.158,.076,trim,0,3)
- part(0,1.423+bob,.371,.102,.102,.027,eye,1,3)
+ part(0,1.423+bob,.371,.102,.102,.027,eye,1,3)}
  part(0,1.69+bob,-.207,.453,.297,.278,metal,0,8)
  part(.21,1.97+bob,-.221,.027,.575,.028,trim,0,6)
  part(0,1.73+bob,.051,.276,.29,.268,metal,0,6)
@@ -1826,6 +1920,8 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  txt('HEALTH',108,Y-63,12,'#edb581');txt(hp,107,Y-34,29,hp>30?mint:'tomato')
  for(let k=0;k<9;k++)rect(171+7*k,Y-56,5,21,k<hp/maxhp()*9?(hp>30?'#ed4a21':'#ffad27'):'#4c372f')
  rect(W-259,Y-80,234,55,'#160f0efa');txt(dry()?'EMERGENCY': 'MAG + RESERVE',W-242,Y-64,12,'#edb581');txt(dry()?label('R2  /  ARC BACKUP'):reload?'RELOADING':namesGun[gun]+'   '+ammo[gun]+' + '+reserve[gun],W-242,Y-35,21,mint)
+ if(evolved(gun))txt(evolutions[gun][0],W-251,Y-149,17,'#70faff')
+ if(combatTime>0){c.save();c.textAlign='center';txt(combatMsg,W/2,Y*.41,18,'#79ffff');c.restore()}
  txt(!ammo[gun]&&!reserve[gun]?(dry()?'AIM AT TARGET':'EMPTY   /   FIRE TO SWITCH'):['3-ROUND BURST','BUCKSHOT','CLOSE RANGE  /  +SPEED','EXPLOSIVE  /  PIERCE'][gun],W-251,Y-124,15,mint)
  rect(W-259,Y-114,234,32,'#35251ffc');txt(label('△ / L1   ')+namesGun[otherGun()]+'   '+(ammo[otherGun()]+reserve[otherGun()]),W-252,Y-93,14,mint)
  if(altitude>0&&!jumps)txt(altitude>4?'HIGH CATWALK':'HIGH GROUND',28,Y-116,15,'#73eeff');if(jumps)txt(jumps===1?'AIR JUMP READY':'DOUBLE JUMP',28,Y-116,15,'#73eeff')

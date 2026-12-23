@@ -9,6 +9,36 @@ for(let m=0;m<4;m++){
  for(let k=0;k<4;k++)if(!kit().includes(k)){swap(k);check(gun===pairs[m][1],'locked')}
  swap(otherGun());check(gun===m,'primary')
  for(let k=0;k<20;k++){stock();check(build.stock.every(i=>i<18||kit().includes(Math.floor((i-18)/2))),'mods')}
+ {
+ const id=18+m*2
+ build.mods[id]=1
+ check(!evolved(m)&&upgradeHint(id+1).includes('UNLOCK'),'evolution preview')
+ build.mods[id+1]=1
+ check(evolved(m),'weapon pair')
+ const v={x,y:1.22,z:z+3,kind:'trooper',h:10,full:10,cd:0}
+ bots=[v]
+ harm(v,4)
+ check(v.broken&&coreHit(v,0,Math.atan2(1.45-eyeHeight(),2.6))&&!coreHit(v,.42,0),'exposed core')
+ if(m===0){
+ let u={...v,x:x+.1,h:10}
+ bots.push(u);v.h=100
+ let beforeAim=[yaw,pitch]
+ yaw=0;pitch=Math.atan2(v.y-eyeHeight(),3)
+ shoot();shoot();check(u.h===10,'no early arc')
+ shoot();check(u.h===6,'chain lightning')
+ ;[yaw,pitch]=beforeAim
+ }else if(m===1){
+ evolveHit(v,1);check(v.stunned===.65,'stun')
+ let walker={...v,boss:true,stunned:0};evolveHit(walker,1);check(!walker.stunned,'walker resistance')
+ }else if(m===2){
+ ammo[m]=cap[m]-3;reserve[m]=4;v.h=0;evolveHit(v,2)
+ check(ammo[m]===cap[m]&&reserve[m]===1,'conserve ammo')
+ }else{
+ shots=[{...v},{...v,x:x+9}];evolveHit(v,3)
+ check(shots.length===1&&shots[0].x===x+9,'null radius');shots=[]
+ }
+ draw();check(g.getError()===0,'combat graphics')
+ }
  ammo[m]=0;reserve[m]=2;loadGun();reload=span*(1-sweet[m]);loadGun()
  check(ammo[m]===2&&!reserve[m],'perfect')
  ammo.fill(0);reserve.fill(0);shoot();check(dry()&&ammo.every(n=>n===0),'dry')
