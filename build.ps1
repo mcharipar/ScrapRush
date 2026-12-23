@@ -1,0 +1,24 @@
+$ErrorActionPreference = 'Stop'
+Push-Location $PSScriptRoot
+try {
+    New-Item -Path dist -ItemType Directory -Force | Out-Null
+    $utf8 = New-Object System.Text.UTF8Encoding($false)
+    $effects = 'field2','field3','mix4','field5','field6'
+    $clips = foreach ($file in $effects) {
+        "'" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot\audio\$file.wav")) + "'"
+    }
+    $template = [IO.File]::ReadAllText("$PSScriptRoot\src\index.html")
+    $script = [IO.File]::ReadAllText("$PSScriptRoot\src\game.js").Replace([string][char]13, '').Replace('__SFX__', '[' + ($clips -join ', ') + ']')
+    $page = $template.Replace('__GAME_JS__', $script)
+    [IO.File]::WriteAllText("$PSScriptRoot\dist\game.html",$page,$utf8)
+    $tests = [IO.File]::ReadAllText("$PSScriptRoot\tests\check.js")
+    $check = $page.Replace('<script>', '<script>onerror=(m,src,line)=>document.title=m+" "+line;</script><script>').Replace("requestAnimationFrame(loop)" + [char]10 + "</script>",$tests + '</script>')
+    if (!$check.Contains('let which=Number')) { throw 'Test entry point missing' }
+    [IO.File]::WriteAllText("$PSScriptRoot\dist\check.html",$check,$utf8)
+    $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+    & $compiler /nologo /target:winexe /platform:x64 /out:dist/ScrapRush.exe /resource:dist/game.html,game /resource:audio/steel0.wav,s1 /resource:audio/steel1.wav,s7 /resource:audio/steel2.wav,s8 /resource:audio/steel3.wav,s9 /resource:audio/field2.wav,s2 /resource:audio/field3.wav,s3 /resource:audio/mix4.wav,s4 /resource:audio/field5.wav,s5 /resource:audio/field6.wav,s6 /resource:controllerlib/SDL3.dll,sdl /resource:controllerlib/LICENSE.txt,sdlLicense native\MultiServer.cs native\MultiPad.cs native\SteelSense.cs native\Pad.cs native\MultiKick.cs native\SteelMixer.cs
+    if ($LASTEXITCODE) { throw 'Compilation failed' }
+    Write-Output 'Built dist\ScrapRush.exe'
+} finally { Pop-Location }
+
+

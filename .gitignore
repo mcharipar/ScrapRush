@@ -1,0 +1,11 @@
+dist/
+*.exe
+*.pdb
+*.log
+*.tmp
+*.user
+*.dat
+.env*
+scores*.txt
+pad?.txt
+*TestProfile/

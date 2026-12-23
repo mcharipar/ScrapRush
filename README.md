@@ -1,0 +1,36 @@
+# Scrap Rush
+
+A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodge airborne drones and lunging hounds, and choose one upgrade between rounds. Each class carries two guns with a shared three-wave resupply schedule.
+
+[Download the latest Windows build](https://github.com/mcharipar/ScrapRush/releases/latest). Run ScrapRush.exe on 64-bit Windows with Microsoft Edge installed. The game hosts its UI on a temporary local loopback address. Saves, controller preferences, and the top ten scores stay in %LOCALAPPDATA%\SiegeScrapRush.
+
+![Scrap Rush combat](docs/robots.png)
+
+## Controls
+
+| Action | Keyboard and mouse | DualSense | Xbox | Switch |
+|---|---|---|---|---|
+| Move / look | WASD / mouse | Sticks | Sticks | Sticks |
+| Fire / aim | Left / right click | R2 / L2 | RT / LT | ZR / ZL |
+| Dash / slide | Space twice to slide | Cross | A | B |
+| Jump / double jump | E | Circle | B | A |
+| Reload | R | R1 | RB | R |
+| Swap weapon | 1 or 2 | Triangle or L1 | Y or LB | X or L |
+| Quickturn | Q | R3 | RS | RS |
+| Pause | Esc | Options | Menu | + |
+
+Press reload again in the gold window for bonus damage. Hold the confirm button to buy an upgrade. Settings includes controller labels, face-button swapping and a damage rumble test. Rumble requires a compatible controller mode. For an 8BitDo Pro 2, try X mode on Windows and select 8BitDo labels if necessary.
+
+## Build and test
+
+From the repository root, run .\build.ps1 in PowerShell. The build uses the .NET Framework 4.x 64-bit C# compiler included with Windows and writes dist\ScrapRush.exe. All runtime files are embedded.
+
+Open dist\check.html in a separate browser test profile with WebGL enabled. The title should read PASS 96 after the smoke tests. The tests use browser storage in that profile. The hashes #0 through #3 select controller and menu previews.
+
+Edit src/game.js for gameplay and src/index.html for the UI. The native folder contains the Windows server, controller integrations and audio mixer. The build embeds the audio files and replaces the game script placeholder. Generated builds and player data are excluded from Git.
+
+## Third-party credits
+
+- [Metalmania by Kevin MacLeod](https://incompetech.com/music/royalty-free/index.html?Search=Search&isrc=USUAN1700023), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Edited for looping, resampling and adaptive mixing.
+- Firearm recordings from the Free Firearm Sound Library via [FPS Asset Kit](https://github.com/petroulacl/fps-asset-kit). Trimmed and resampled for the game.
+- [SDL 3.4.22](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.22) for Windows controller support. See [SDL license](controllerlib/LICENSE.txt).
