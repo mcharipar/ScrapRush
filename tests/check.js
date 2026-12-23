@@ -2,6 +2,8 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
+check(navRows().flat().includes($('fullscreen')),'screen option')
+
 for(let m=0;m<4;m++){
  showPanel('rig');choose(m,false);check(gun===m&&hp===(m===1?135:100),'class '+m)
  check(reserve.filter(Boolean).length===2&&ammo.filter(Boolean).length===2,'pair')
@@ -43,6 +45,20 @@ for(let m=0;m<4;m++){
  check(ammo[m]===2&&!reserve[m],'perfect')
  ammo.fill(0);reserve.fill(0);shoot();check(dry()&&ammo.every(n=>n===0),'dry')
  playing=false
+}
+{
+ wave=4;stock();check(build.stock[2]>=26,'legendary')
+ build.mods[build.stock[2]]=1
+ wave=8;stock();check(build.stock[2]>=26&&!countMod(build.stock[2]),'no duplicate')
+ let v={boss:true,salvo:0},oldHp=hp
+ dash=0;mortar(v,.1);check(v.strike&&hp===oldHp,'warning')
+ mortar(v,2);check(hp<oldHp&&!v.strike,'mortar hit')
+ v.salvo=0;mortar(v,.1);v.strike.x+=5;oldHp=hp;mortar(v,2);check(hp===oldHp,'dodge')
+ let i=cover.findIndex((_,i)=>fueled(i)),[a,b]=cover[i]
+ bots=[{x:a+2,y:1,z:b,h:24,full:24,kind:'trooper'}]
+ ignite(a,1,b);ignite(a,1,b)
+ check(!fueled(i)&&bots[0].h===12,'single detonation')
+ draw();check(g.getError()===0,'fuel rendering')
 }
 options();deploy(false);choose(0,false);pad()
 pad(4);update(.1);check(jumps===1&&altitude>0,'jump');pad();pad(4);update(.1);check(jumps===2,'double');pad();let speed=rise;pad(4);check(rise===speed,'no triple');pad()

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -37,6 +38,26 @@ File.WriteAllText(tmp,new string(buf),new UTF8Encoding(false));
 if(File.Exists(checkpoint))File.Replace(tmp,checkpoint,null);else File.Move(tmp,checkpoint);
 revision=id;return "true";}}
 
+[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr hwnd,StringBuilder title,int length);
+[DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+[DllImport("user32.dll")] static extern bool PostMessage(IntPtr hwnd,uint msg,IntPtr key,IntPtr data);
+static bool ToggleScreen(){
+ var hwnd=GetForegroundWindow();
+ var title=new StringBuilder(256);
+ GetWindowText(hwnd,title,title.Capacity);
+ if(!title.ToString().Contains("Siege | Scrap Rush"))return false;
+ uint pid;
+ GetWindowThreadProcessId(hwnd,out pid);
+ try{
+ using(var proc=Process.GetProcessById((int)pid)){
+ if(proc.ProcessName!="msedge"&&proc.ProcessName!="chrome")return false;
+ }
+ }catch(ArgumentException){return false;}
+ // Send F11 only to the focused game window.
+ return GetForegroundWindow()==hwnd&&PostMessage(hwnd,0x100,(IntPtr)0x7A,(IntPtr)0x00570001)
+ &&PostMessage(hwnd,0x101,(IntPtr)0x7A,(IntPtr)0xC0570001L);
+}
 static void Main(string[] args){
 if(args.Length>0&&args[0]=="--sandbox-test"){folder=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"HavocTestProfile");Extras.file=Path.Combine(folder,"scores2.txt");checkpoint=Path.Combine(folder,"campaign.dat");}
 MultiPad.Start();Direct.Start();Direct.Output();var server=new TcpListener(IPAddress.Loopback,0);server.Start();
@@ -56,6 +77,7 @@ client.ReceiveTimeout=1500;client.SendTimeout=1500;
 var stream=client.GetStream();var reader=new StreamReader(stream);
 string req=reader.ReadLine()??"";bool home=req=="GET "+route+" HTTP/1.1",pad=req=="GET "+route+"pad HTTP/1.1";
 string board=null;
+if(req=="POST "+route+"fullscreen HTTP/1.1"){board=ToggleScreen()?"true":"false";pad=true;}
 bool quit=req=="POST "+route+"exit HTTP/1.1";
 if(quit){board="true";pad=true;Direct.Effect(0,-1);Extras.Tick(0,0);}
 var write=System.Text.RegularExpressions.Regex.Match(req??"","^POST "+route+"save/([0-9]{1,16}) HTTP/1[.]1$");

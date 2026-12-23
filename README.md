@@ -6,6 +6,12 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ![Scrap Rush combat](docs/robots.png)
 
+## Fuel crates and walker attacks
+
+Shoot red crates with glowing crosses to detonate their fuel once per round. The frame remains solid. Robots within 7 m take 12 damage. Keep at least 5 m away to avoid taking 14 damage yourself.
+
+Walkers mark a 3.6 m strike zone under you. Move out of the ring before the countdown ends. After rounds 4 and 8, one of the three upgrade choices is legendary. Storm Step clears nearby shots on dash, Reclaimer heals every third chained kill, and Executioner boosts direct damage against targets below half health.
+
 ## Armor and weapon evolutions
 
 Troopers and walkers shed their chest plates at 60% health. Aim for the cyan core for double damage. Watch for troopers circling to flank you while another closes in.
@@ -20,6 +26,8 @@ Pick both upgrades for a weapon during a run to unlock its evolution automatical
 | Lance | Shockwave + Sabot | Null Field destroys hostile projectiles within 7 m of each robot hit. |
 
 ## Controls
+
+Choose **Fullscreen** from the title or pause menu. Select **Windowed** to switch back. F11 is the keyboard fallback.
 
 | Action | Keyboard and mouse | DualSense | Xbox | Switch |
 |---|---|---|---|---|

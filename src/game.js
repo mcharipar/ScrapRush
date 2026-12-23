@@ -43,6 +43,9 @@ function eyeHeight(){return altitude+1.65-.82*min(1,slideLeft*7,(.72-slideLeft)*
 function dashPress(){if(tapLeft>0||dash<=0)action();
  if(tapLeft>0&&!jumps){tapLeft=0;slideLeft=.72;noise(.36,570,.23);return}
  if(dash>0)return
+ if(countMod(26))shots=shots.filter(q=>{
+ if(H(x-q.x,z-q.z,eyeHeight()-q.y)>5)return true
+ sparks(q.x,q.y,q.z,6);return false})
  dash=2.5;tapLeft=.32;tone(90,.2,550)
  let a=mx+(keys.KeyD||0)-(keys.KeyA||0),b=my+(keys.KeyW||0)-(keys.KeyS||0)
  if(H(a,b)<.15){a=0;b=1}
@@ -64,6 +67,9 @@ mods.push(['Triad','ARC-9 • Last burst round deals 75% more damage'],['Gyro mo
  ['Flechettes','BREACH • Four additional pellets per shell'],['Full choke','BREACH • Aim for a 45% tighter pattern'],
  ['Slipstream','WASP • Double damage while sliding'],['Stinger','WASP • Extend effective range by 50%'],
  ['Shockwave','LANCE • Increase blast radius from 4.2 to 6 metres'],['Sabot','LANCE • Pierce two extra targets and boost splash damage'])
+mods.push(['Storm step','Dashing erases incoming shots within 5 m.'],
+ ['Reclaimer','Every third kill in a chain restores 12 HP.'],
+ ['Executioner','Deal 50% more direct damage to enemies below half health.'])
 const pairs=[[0,2],[1,0],[2,3],[3,1]]
 const kit=()=>pairs[build.rig],otherGun=()=>kit().find(n=>n!==gun)
 const rigs=[
@@ -144,9 +150,9 @@ let build=fresh(),panel='',cursor=0,stickHeld=false,ring=0,beam=null
 const countMod=i=>build.mods[i]||0,maxhp=()=>(build.rig===1?135:100)+25*countMod(7)
 function capacity(){mag.forEach((m,i)=>cap[i]=m+extra[i]*countMod(4))}
 const limits=[4,4,1,4,3,3,3,3,2,3,3,3,3,2,2,2,3,1]
-limits.push(...Array(8).fill(1))
+limits.push(...Array(11).fill(1))
 function stock(){
- let bag=mods.map((_,i)=>i).filter(i=>(i<18||kit().includes(Math.floor((i-18)/2)))&&countMod(i)<limits[i]&&(i!==17||hp<maxhp()-34))
+ let bag=mods.map((_,i)=>i).filter(i=>i<26&&(i<18||kit().includes(Math.floor((i-18)/2)))&&countMod(i)<limits[i]&&(i!==17||hp<maxhp()-34))
  let pool=bag.filter(i=>i>=18&&Math.floor((i-18)/2)===gun)
  if(!pool.length)pool=bag.filter(i=>i>=18)
  if(!pool.length)pool=bag.slice()
@@ -154,6 +160,10 @@ function stock(){
  if(attack!==undefined)bag.splice(bag.indexOf(attack),1)
  bag=bag.filter(i=>i<18)
  build.stock=[attack??bag.pop(),...Array.from({length:2},()=>bag.splice(Math.floor(rand()*bag.length),1)[0])]
+ if(wave===4||wave===8){
+ const pool=[26,27,28].filter(id=>!countMod(id))
+ if(pool.length)build.stock[2]=pool[Math.floor(rand()*pool.length)]
+ }
 }
 let releaseWait=0,neutralTime=0,holdTime=0,holdIndex=-1
 function guardPad(){
@@ -190,7 +200,7 @@ function displayPanel(){
  $('stats').textContent=shop?rigs[build.rig][0]+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
  $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=(shop?mods:rigs)[id]
  if(!shop){let a=rigs[id];return `<button style="--hot:${a[6]}" class="${cursor===j?'active':''}"><small>0${id+1} / ${a[1]}</small><img src="${faces[id].toDataURL()}" alt=""><strong>${name}</strong><b>${pairs[id].map(k=>namesGun[k]).join(' + ')}</b><span>${a[4]}</span><span>${a[5]}</span></button>`}
- return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=18?'  /  '+namesGun[Math.floor((id-18)/2)]:'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
+ return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=26?'  /  ★ LEGENDARY':id>=18?'  /  '+namesGun[Math.floor((id-18)/2)]:'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>choose(i,true))
  $('actions').innerHTML=shop?'':label('<button id=cancel>○ BACK</button>')
  if(!shop){$('cancel').onclick=cancelRig;Array.from($('cards').children).forEach(btn=>btn.onpointerenter=()=>{if(panel==='rig')highlight(btn)})}
@@ -232,6 +242,7 @@ const evolutions=[
  ['NULL FIELD','Rail impacts erase hostile shots within 7 m.']]
 function evolved(n){return countMod(18+n*2)&&countMod(19+n*2)}
 function upgradeHint(id){
+ if(id>=26)return '<span style="color:#ffbf48">WALKER SALVAGE</span>'
  if(id<18)return ''
  let [title,effect]=evolutions[(id-18)>>1]
  return '<span style="color:#ffce73">'+(countMod(id^1)?'UNLOCK ':'ADD '+mods[id^1][0].toUpperCase()+' FOR ')+title+' · '+effect+'</span>'
@@ -294,7 +305,7 @@ function harm(v,amount){
  }
  if(v.h>0)return
  bots.splice(bots.indexOf(v),1);burst(v);kills++;combo=chain>0?combo+1:1;chain=3.35
- if(combo%3===0){points+=50;bonus=1.65}
+ if(combo%3===0){points+=50;bonus=1.65;if(countMod(27))hp=min(maxhp(),hp+12)}
  points+=(v.boss?500:100)+min(5,combo-1)*25
  hp=min(maxhp(),hp+countMod(8))
  sample(2,.85,((v.x-x)*C(yaw)-(v.z-z)*S(yaw))/10,.72)
@@ -347,7 +358,7 @@ function resumeRun(mouse){
  while(ammo.length<4)ammo.push(cap[ammo.length]);while(charge.length<4)charge.push(0)
  for(let j=0;j<4;j++)if(!kit().includes(j))ammo[j]=reserve[j]=charge[j]=0
  if(!kit().includes(gun)){gun=kit()[0];reload=0;miss=false}
- if(build.shop&&build.stock.some(i=>i>=18&&!kit().includes(Math.floor((i-18)/2))))stock()
+ if(build.shop&&build.stock.some(i=>i>=18&&i<26&&!kit().includes(Math.floor((i-18)/2))))stock()
  if(deckBody(x,z,altitude)){altitude=support(x,z,altitude);rise=jumps=0}
  if(tower(x,z,.32)||altitude<3.05&&blocked(x,z,.32)){
  let best=Infinity,pt
@@ -603,13 +614,39 @@ $('exitGame').onclick=async()=>{
  window.close()
  document.body.innerHTML='<h2 style="padding:12vh;text-align:center">GAME CLOSED<br>You can close this window.</h2>'
 }
+function fullScreenActive(){
+ return !!document.fullscreenElement||matchMedia('(display-mode: fullscreen)').matches||
+ (Math.abs(innerHeight-screen.height)<2&&Math.abs(innerWidth-screen.width)<2)
+}
+function screenLabel(){
+ $('fullscreen').textContent=fullScreenActive()?'WINDOWED':'FULLSCREEN'
+}
+addEventListener('resize',screenLabel)
+document.addEventListener('fullscreenchange',screenLabel)
+screenLabel()
+$('fullscreen').onclick=async()=>{
+ const button=$('fullscreen'),wasFull=fullScreenActive()
+ button.disabled=true
+ try{
+ if(document.fullscreenElement)await document.exitFullscreen()
+ else if(!wasFull)await document.documentElement.requestFullscreen()
+ else throw Error()
+ }catch{
+ // Native controller input does not grant browser user activation.
+ if(hosted)try{await fetch('fullscreen',{method:'POST'})}catch{}
+ }
+ setTimeout(()=>{
+ button.disabled=false;screenLabel()
+ if(wasFull===fullScreenActive())button.textContent='PRESS F11'
+ },850)
+}
 $('prefs').onclick=()=>settingsView(true)
 $('done').onclick=()=>settingsView(false)
 function navRows(){
  if(settings)return [['sound','fx'].map($),['test','gyro'].map($),['layout','swapFace'].map($),['turnStyle','done'].map($)]
  if(!board.hidden)return [[$('back')]]
  if(panel)return [Array.from($('cards').children),Array.from($('actions').children)].filter(a=>a.length)
- return [[$('resume'),$('start'),$('home')].filter(btn=>!btn.hidden),['rank','prefs','exitGame'].map($)]
+ return [[$('resume'),$('start'),$('home')].filter(btn=>!btn.hidden),['rank','prefs','fullscreen','exitGame'].map($)]
 }
 function highlight(btn){
  if(btn===navButton&&btn.classList.contains('padChoice'))return
@@ -681,7 +718,13 @@ cv.addEventListener('pointerdown',()=>{if(ac?.state!=='running')audioStart()});c
 function sparks(x,y,z,n){
  for(let i=0;i<n;i++)particles.push({x,y,z,a:rand()*6-3,b:rand()*4,d:rand()*6-3,t:.15+rand()*.25,spark:true})
 }
-function burst(v){sparks(v.x,v.y,v.z,19);for(let i=0;i<24;i++)particles.push({x:v.x,y:v.y,z:v.z,a:rand()*10-5,b:rand()*8,d:rand()*10-5,t:.3+rand()*.55})}
+function shatter(v){
+ for(let i=0;i<(v.boss?14:5);i++){
+ const angle=rand()*6.28,speed=2+rand()*5
+ particles.push({x:v.x,y:v.y,z:v.z,a:S(angle)*speed,b:3+rand()*5,d:C(angle)*speed,t:1.1,scrap:i%3+1,size:v.boss?1.7:1})
+ }
+}
+function burst(v){shatter(v);sparks(v.x,v.y,v.z,19);for(let i=0;i<24;i++)particles.push({x:v.x,y:v.y,z:v.z,a:rand()*10-5,b:rand()*8,d:rand()*10-5,t:.3+rand()*.55})}
 let pg=g.createProgram()
 function shader(type,src){let s=g.createShader(type);g.shaderSource(s,src);g.compileShader(s);if(!g.getShaderParameter(s,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(s));g.attachShader(pg,s)}
 shader(g.VERTEX_SHADER,`attribute vec3 a,n;uniform vec3 pos,dim,eye,col;uniform mat3 basis;uniform float custom;uniform vec4 cam;uniform vec2 rot;uniform float aspect,light,fov,depthOnly;varying vec3 sunUV;varying vec3 localP;varying vec3 rgb;varying vec3 world;varying vec3 norm;
@@ -933,8 +976,42 @@ onresize()
 let keys={},playing=false,paused=false,fire=false,ac,tm=0,x,z,yaw,pitch,hp,wave,kills,bots,shots,cd,dash,ammo,reload,gun,red,hit,flash,delay,notice
 const cover=[[-6,-6],[6,-6],[-6,6],[6,6],[0,1],[-11,0],[11,0]],cap=mag.slice()
 function tone(freq,len=.1,end=55,type='sawtooth'){if(!ac)return;let o=ac.createOscillator(),a=ac.createGain();o.type=type;o.frequency.value=freq;o.frequency.exponentialRampToValueAtTime(end,ac.currentTime+len);a.gain.value=.055;a.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+len);o.connect(a).connect(ac.destination);o.start();o.stop(ac.currentTime+len)}
+// Volatile casings stay on the same cover until spent. The solid frame survives.
+function fueled(i){return (i+wave)%3===0&&!build.spent?.includes(i)}
+function ignite(X,y,Z){
+ if(y>3.05)return
+ const i=cover.findIndex(([a,b])=>abs(a-X)<1.6&&abs(b-Z)<1.6)
+ if(i<0||!fueled(i))return
+ ;(build.spent??=[]).push(i)
+ let [a,b]=cover[i],v={x:a,y:2,z:b}
+ shatter(v);sparks(X,y,Z,30);noise(.46,330,.42);note(95,.48,.18,'sawtooth',28)
+ for(let k=0;k<18;k++)particles.push({x:a+1.9*S(k),z:b+1.9*C(k),y:1.7,a:6*S(k),d:6*C(k),b:rand()*6,t:.73,flame:true})
+ for(let u of [...bots])if(H(u.x-a,u.y-1.5,u.z-b)<7)harm(u,12)
+ if(H(x-a,eyeHeight()-1.5,z-b)<5&&dash<=2.34){
+ hp-=14;red=.35;pulse(3);impactAngle=Math.atan2(a-x,b-z);indicator=.67
+ }
+ announceHit('FUEL BLAST')
+}
+function mortar(v,dt){
+ if(!v.strike){
+ v.salvo=(v.salvo??3)-dt
+ if(v.salvo<=0){
+ v.strike={x,z,y:altitude,t:1.55}
+ note(440,.33,.1,'triangle',1170)
+ }
+ return
+ }
+ let p=v.strike
+ p.t-=dt
+ if(p.t>0)return
+ v.strike=null;v.salvo=v.broken?3.3:5
+ sparks(p.x,p.y+.3,p.z,36);noise(.4,370,.4);shatter({x:p.x,y:p.y+.4,z:p.z})
+ if(H(x-p.x,z-p.z)<3.6&&abs(altitude-p.y)<2.2&&dash<=2.34){
+ hp-=max(12,26-countMod(6));red=.45;pulse(3);sample(2)
+ }
+}
 function spawn(){turnTime=turnLock=0;altitude=rise=jumps=0;slideLeft=tapLeft=burstLeft=0;dash=0;combo=chain=bonus=evade=indicator=0;
- charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;stage=1;arena=Math.floor((wave-1)/2);sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
+ charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;if(build.fuelRound!==wave){build.spent=[];build.fuelRound=wave}stage=1;arena=Math.floor((wave-1)/2);sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
  {
 x=0;z=-17.8;yaw=pitch=0;generateArena()}
  sendWave()
@@ -1174,11 +1251,11 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  for(let i=0;i<(gun===1?12+3*countMod(2)+4*countMod(20):1+countMod(2));i++){
  let spread=throughScope()?.0007:[.005,countMod(21)&&(zoom||aim)?.121:.22,zoom||aim?.055:.123,.085][gun],pierced=new Set()
  let a=yaw+(rand()-.5)*spread,b=pitch+(rand()-.5)*spread
- for(let j=.1;j<68;j+=.15){let X=x+j*S(a)*C(b),Z=z+j*C(a)*C(b),y=eyeHeight()+j*S(b);if(obstruction(X,y,Z)){if(i<2)sparks(X,y,Z,6);break}
+ for(let j=.1;j<68;j+=.15){let X=x+j*S(a)*C(b),Z=z+j*C(a)*C(b),y=eyeHeight()+j*S(b);if(obstruction(X,y,Z)){ignite(X,y,Z);if(i<2)sparks(X,y,Z,6);break}
  let v=bots.find(v=>!pierced.has(v)&&H(v.x-X,v.z-Z,v.y-y)<(v.boss?1.52:v.kind==="hound"?.82:.92));if(v){sparks(X,y,Z,5)
  let core=coreHit(v,a,b)
  if(core){announceHit('CORE HIT  /  2×');sparks(X,y,Z,9)}
- harm(v,(core?2:1)*damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
+ harm(v,(countMod(28)&&v.h<v.full*.5?1.5:1)*(core?2:1)*damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
  if(evolved(gun)&&(!burstLeft||gun!==0)&&!evoHits.has(v)){
  evoHits.add(v);evolveHit(v,gun)
  }
@@ -1198,7 +1275,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  let danger=shots.filter(q=>H(q.x-x,q.z-z)<9).length
  let pressure=bots.length?min(1,.055+.009*wave+.036*(stage-1)+.012*min(9,bots.length)+.109*min(close,5)+.073*min(danger,5)+.21*combat+.18*min(1,apm/190)+(bots.some(v=>v.boss)?.29:0)+(hp<30?.1:0)+(chain>0?.033*min(combo,4):0)):0
  intensity+=(pressure-intensity)*(1-Math.exp(-dt*(pressure>intensity?5:.87)))
- combatTime-=dt;chain-=dt;bonus-=dt;evade-=dt;indicator-=dt;tagTime-=dt;kick*=Math.exp(-dt*(gun?9:19));tm+=dt;particles=particles.filter(q=>{q.x+=q.a*dt;q.z+=q.d*dt;q.y+=q.b*dt;q.b-=18*dt;return (q.t-=dt)>0}) ;cd-=dt;dash-=dt*(dash>2.34?1:1+.2*countMod(10));flash-=dt;red-=dt;hit-=dt;notice-=dt
+ combatTime-=dt;chain-=dt;bonus-=dt;evade-=dt;indicator-=dt;tagTime-=dt;kick*=Math.exp(-dt*(gun?9:19));tm+=dt;particles=particles.filter(q=>{q.x+=q.a*dt;q.z+=q.d*dt;q.y+=q.b*dt;q.b-=18*dt;if(q.scrap&&q.y<.14){q.y=.14;q.b=abs(q.b)*.36;q.a*=.65;q.d*=.65}return (q.t-=dt)>0}) ;cd-=dt;dash-=dt*(dash>2.34?1:1+.2*countMod(10));flash-=dt;red-=dt;hit-=dt;notice-=dt
  if(reload>0&&(reload-=dt)<=0){refill();miss=false;reload=0;noise(.11,6500,.42);setTimeout(()=>noise(.13,3200,.35),110)}
  let a=mx+(keys.KeyD||0)-(keys.KeyA||0),b=my+(keys.KeyW||0)-(keys.KeyS||0)
  if(jumps){
@@ -1219,6 +1296,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  walk+=H(x-ox,z-oz)*1.8;build.coil-=dt;build.turret-=dt;if(cd<=0&&!reload&&(fire||pfire||burstLeft))shoot()
  ring=max(0,ring-dt);if(beam&&(beam.life-=dt)<0)beam=null
  for(let v of bots){let oldX=v.x,oldZ=v.z;v.y=v.kind==="hound"?.8+(v.air||0):v.boss?1.65:v.scout?v.y:(v.base||0)+(v.kind==='sniper'?1.59:1.22);let climbing=v.scout&&fly(v,dt);v.hurt-=dt
+ if(v.boss)mortar(v,dt)
  if(v.stunned>0){v.stunned-=dt;v.pace=0;continue}
  let A=x-v.x,B=z-v.z,D=max(.1,H(A,B)),f=clamp(D-(v.scout?3:v.boss?7:5),-3,v.scout?4.8:2.9),s=(v.r%2>1?1:-1)*(v.scout?3:1.8)+S(tm*2+v.r)
  let hidden=false
@@ -1386,6 +1464,12 @@ if(!depth){g.uniform1f(terrain,sector===1?2:1)
  for(let a of [-1,1]){box(X,7.4,Z+a*2.52,4,.45,.07,teal,0,1);box(X+a*2.52,7.4,Z,.07,.45,4,teal,0,1)}
 }
 for(let q of particles)if(q.arc)box(q.x,q.y,q.z,.105,.105,.105,0x62faff,0,1)
+else if(q.flame)box(q.x,q.y,q.z,q.t,.9*q.t,q.t,q.t>.46?0xffce42:0xff4211,q.t*9,1,7)
+else if(q.scrap){
+ let spin=q.t*12+q.a,k=q.size
+ box(q.x,q.y,q.z,.28*k,.18*k,(q.scrap===1?.58:.25)*k,q.scrap===2?0xad3618:0x434952,spin,0,7)
+ box(q.x+.14*k*S(spin),q.y+.08*k,q.z+.14*k*C(spin),.09,.09,.12,0xff9d23,spin,1)
+}
 else if(q.plate)box(q.x,q.y,q.z,.32,.29,.07,0xb39064,q.t*16)
 else if(q.spark){if(!depth)box(q.x,q.y,q.z,.028,.028,.27,q.t>.21?0xffeb9b:0xff6b21,Math.atan2(q.a,q.d),1,3)}
 else box(q.x,q.y,q.z,.14,.095,.17,q.t>.42?0xf88423:0x3f444a,q.t*12,q.t>.42?1:0,4)
@@ -1468,7 +1552,30 @@ for(let [a,b,w,d,h] of decks){
  box(X,.037,Z,1.08,.015,7.36,sector===1?0x2cfada:sector===2?0xf82965:0xfe460c,0,1)
  for(let i=-9;i<=9;i++)box(X,.064,Z+i*.39,1.42,.052,.205,0x27201d)
  }
- for(let [i,j] of cover){
+ for(let v of bots)if(v.strike){
+ const p=v.strike
+ for(let n=0;n<36;n++){
+ let a=n*Math.PI/18
+ box(p.x+3.6*S(a),p.y+.08,p.z+3.6*C(a),.57,.08,.135,n%2?0xff3821:0xffb322,a,1)
+ }
+ box(p.x,p.y+2,p.z,.08,4,.08,0xff1220,0,1)
+ }
+ for(let [idx,[i,j]] of cover.entries()){
+ if(fueled(idx)){
+ box(i,1.52,j,3.2,3.04,3.2,0x932315)
+ for(let h of [.22,1.18,2.81])box(i,h,j,3.26,.19,3.26,0x25252a)
+ for(let side of [-1,1]){
+ for(let k=-2;k<=2;k++){
+ box(i+k*.54,.71,j+side*1.615,.29,.54,.06,0xffad1b)
+ box(i+side*1.615,.71,j+k*.54,.06,.54,.29,0xffad1b)
+ }
+ for(let [h,w,d] of [[2,1.2,.13],[2,.13,1.2]]){
+ box(i,h,j+side*1.62,w,d,.06,0xff6333,0,1)
+ box(i+side*1.62,h,j,.06,d,w,0xff6333,0,1)
+ }}
+ box(i,3.06,j,1.4,.05,1.4,0xff7022,0,1)
+ continue
+ }
  for(let face of [-1,1]){
  box(i,2.23,j+face*1.755,2.72,.34,.05,0x251e19)
  for(let n=-2;n<=2;n++)box(i+n*.49,2.23,j+face*1.795,.27,.265,.041,sector===1?0x5dc9d6:0xf49c1d)}
@@ -1921,6 +2028,13 @@ box(i,1.4,j,3.2,2.8,3.2,steel);for(let y of [.2,2.65])box(i,y,j,3.25,.33,3.25,da
  for(let k=0;k<9;k++)rect(171+7*k,Y-56,5,21,k<hp/maxhp()*9?(hp>30?'#ed4a21':'#ffad27'):'#4c372f')
  rect(W-259,Y-80,234,55,'#160f0efa');txt(dry()?'EMERGENCY': 'MAG + RESERVE',W-242,Y-64,12,'#edb581');txt(dry()?label('R2  /  ARC BACKUP'):reload?'RELOADING':namesGun[gun]+'   '+ammo[gun]+' + '+reserve[gun],W-242,Y-35,21,mint)
  if(evolved(gun))txt(evolutions[gun][0],W-251,Y-149,17,'#70faff')
+ const walker=bots.find(v=>v.boss)
+ if(walker){
+ let p=walker.strike,w=min(320,W*.32)
+ c.save();c.textAlign='center'
+ txt(p?'MORTAR   /   '+p.t.toFixed(1)+'s   /   '+(H(x-p.x,z-p.z)<3.6?'MOVE!':'CLEAR'):'SIEGE WALKER',W/2,103,18,p?'#ffb32c':'#fff0d5')
+ rect(W/2-w/2,112,w,6,'#351c18');rect(W/2-w/2,112,w*walker.h/walker.full,6,'#ff4723');c.restore()
+ }
  if(combatTime>0){c.save();c.textAlign='center';txt(combatMsg,W/2,Y*.41,18,'#79ffff');c.restore()}
  txt(!ammo[gun]&&!reserve[gun]?(dry()?'AIM AT TARGET':'EMPTY   /   FIRE TO SWITCH'):['3-ROUND BURST','BUCKSHOT','CLOSE RANGE  /  +SPEED','EXPLOSIVE  /  PIERCE'][gun],W-251,Y-124,15,mint)
  rect(W-259,Y-114,234,32,'#35251ffc');txt(label('△ / L1   ')+namesGun[otherGun()]+'   '+(ammo[otherGun()]+reserve[otherGun()]),W-252,Y-93,14,mint)
