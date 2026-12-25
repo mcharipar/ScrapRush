@@ -30,7 +30,7 @@ function applyMotion(dt,p){
  pitch=clamp(pitch+rate(gx)*dt*.69,-1.25,1.25)
 }
 let clockLeft=0,slideLeft=0,tapLeft=0,runX=0,runZ=0,burstLeft=0
-function waveTime(){return 15+Math.floor(wave/3)+stage*2+(stage===3&&wave%4===0?12:0)}
+function waveTime(){return 15+min(6,Math.floor(wave/3))+stage*2+(stage===3&&wave%4===0?12:0)}
 let navRevision=0,decks=[];let altitude=0,rise=0,jumps=0
 function jump(){
  if(jumps>=2)return;action()
@@ -160,9 +160,11 @@ function stock(){
  if(attack!==undefined)bag.splice(bag.indexOf(attack),1)
  bag=bag.filter(i=>i<18)
  build.stock=[attack??bag.pop(),...Array.from({length:2},()=>bag.splice(Math.floor(rand()*bag.length),1)[0])]
- if(wave===4||wave===8){
+ build.stock=build.stock.filter(Number.isInteger)
+ if(!build.stock.length)build.stock=[17]
+ if(wave%4===0){
  const pool=[26,27,28].filter(id=>!countMod(id))
- if(pool.length)build.stock[2]=pool[Math.floor(rand()*pool.length)]
+ if(pool.length)build.stock[min(2,build.stock.length)]=pool[Math.floor(rand()*pool.length)]
  }
 }
 let releaseWait=0,neutralTime=0,holdTime=0,holdIndex=-1
@@ -195,7 +197,7 @@ function showPanel(kind){navButton=null;if(kind==='buy')guardPad();
 function displayPanel(){
  let shop=panel==='buy',items=shop?build.stock:[0,1,2,3];$('shop').classList.toggle('classes',!shop)
  $('phase').textContent=shop?'ROUND '+wave+' CLEAR    /    UPGRADE':'SCRAP RUSH   //   NEW RUN'
- $('bank').textContent=shop?'1 PICK':'12 ROUNDS'
+ $('bank').textContent=shop?'1 PICK':selectEndless?'ENDLESS':'12 ROUNDS'
  $('heading').textContent=shop?'CHOOSE ONE UPGRADE':'PICK YOUR CLASS'
  $('stats').textContent=shop?rigs[build.rig][0]+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
  $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=(shop?mods:rigs)[id]
@@ -213,10 +215,10 @@ function ammoPreview(){
  let totals=mag.map((m,i)=>m+supply(1,cursor)[i])
  $('inventory').textContent='ROUND 1   /   '+rigs[cursor][0]+'   /   TOTAL AMMO   •   '+pairs[cursor].map(i=>namesGun[i]+' '+totals[i]).join('   /   ')+'  —  Refills after all 3 waves.'
 }
-function cancelRig(){panel='';$('shop').hidden=true;menu.style.display='flex';options()}
+function cancelRig(){selectEndless=false;panel='';$('shop').hidden=true;menu.style.display='flex';options()}
 function choose(i,mouse){
  if(panel==='rig'){
- build=fresh();build.rig=i;for(let m of rigs[i][2])build.mods[m]++
+ build=fresh();build.endless=selectEndless;selectEndless=false;build.rig=i;for(let m of rigs[i][2])build.mods[m]++
  capacity();reset();gun=i;panel='';$('shop').hidden=true;paused=true;deploy(mouse);return
  }
  if(panel!=='buy'||!build.shop||!Number.isInteger(build.stock[i]))return
@@ -225,7 +227,7 @@ function choose(i,mouse){
  capacity();build.stock=[];note(600,.25,.08,'sine',950);advance(mouse)
 }
 function advance(mouse){build.layoutVersion=2;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse);if(wave%3===0){heard.clear();aside(5)}}
-function cycle(n){navButton=null;let size=panel==="rig"?4:3;cursor=(cursor+n+size)%size;displayPanel()}
+function cycle(n){navButton=null;let size=panel==="rig"?4:build.stock.length;cursor=(cursor+n+size)%size;displayPanel()}
 function nearest(front=true){
  let target=null,best=100
  for(let v of bots){let a=v.x-x,b=v.z-z,d=H(a,b),dot=(a*S(yaw)+b*C(yaw))/max(.01,d)
@@ -305,10 +307,14 @@ function harm(v,amount){
  }
  if(v.h>0)return
  bots.splice(bots.indexOf(v),1);burst(v);kills++;combo=chain>0?combo+1:1;chain=3.35
+ career.kills++;career.classes|=1<<build.rig;career.combo=max(career.combo,combo)
+ if(v.boss)career.bosses++
+ award()
  if(v.boss)dispatchLine(5+bossTier())
  else if(combo===3||combo===5||combo===10)dispatchLine(combo===3?0:combo===5?1:2)
  if(combo===6)aside(6)
  if(v.kind==='medic')aside(13)
+ if(!v.boss)taunt(combo>=4?'chain':v.kind)
  if(combo%3===0){points+=50;bonus=1.65;if(countMod(27))hp=min(maxhp(),hp+12)}
  points+=(v.boss?500:100)+min(5,combo-1)*25
  hp=min(maxhp(),hp+countMod(8))
@@ -333,7 +339,7 @@ function loadGun(){
  action();if(!reload){burstLeft=0;span=reload=[1.46,1.84,1.24,2.03][gun]/(1+.2*countMod(5));charge[gun]=0;noise(.15,2100,.3);return}
  let progress=1-reload/span,center=sweet[gun]
  if(abs(progress-center)<=.078){
- refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
+ refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);career.perfect++;award();aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
  note(640,.32,.13,'sine',1200);pulse(1)
  }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";aside(10);noise(.32,900,.24)}
 }
@@ -342,22 +348,70 @@ let points=0,saveTask=Promise.resolve(),board=$('board'),revision=Date.now()*100
 const hosted=location.hostname==='127.0.0.1'
 try{historyRows=JSON.parse(hosted?'__SCORES__':localStorage.siegeRanks||'[]')}catch{}
 try{checkpoint=JSON.parse(hosted?atob('__DATA__')||'null':localStorage.siegeSave||'null')}catch{}
+// Versioned save includes both modes. Legacy saves are single campaign checkpoints.
+let career={kills:0,bosses:0,perfect:0,rounds:0,endless:0,combo:0,classes:0,won:0,lines:[[],[],[],[]],replies:[[],[],[],[]]}
+let endlessSave=null,selectEndless=false
+if(checkpoint?.format===2){
+ const data=checkpoint
+ career={...career,...data.career}
+ endlessSave=data.endless
+ checkpoint=data.campaign
+}
+const medals=[
+ ['CLOCKED IN','First kill',()=>career.kills>0],
+ ['SHREDDER','100 kills',()=>career.kills>=100],
+ ['CHAIN REACTION','5 kills in a streak',()=>career.combo>=5],
+ ['TEN DEEP','10 kills in a streak',()=>career.combo>=10],
+ ['QUICK HANDS','10 perfect reloads',()=>career.perfect>=10],
+ ['PINK SLIP','Kill a boss',()=>career.bosses>0],
+ ['BOARD MEETING','Kill 5 bosses',()=>career.bosses>=5],
+ ['CROSS TRAINED','Kill with all 4 classes',()=>career.classes===15],
+ ['PUNCH OUT','Beat the campaign',()=>career.won],
+ ['NIGHT OWL','Clear Endless round 12',()=>career.endless>=12]]
+function rankXP(){return career.kills*10+career.bosses*250+career.rounds*100+career.perfect*15}
+function rankLevel(){return 1+Math.floor(Math.sqrt(rankXP()/400))}
+let unlocked=medals.map(m=>!!m[2]()),toastTimer
+function award(){
+ let prize=[]
+ medals.forEach(([name,,test],i)=>{if(!unlocked[i]&&test()){unlocked[i]=true;prize.push(name)}})
+ if(!prize.length)return
+ clearTimeout(toastTimer)
+ $('prize').textContent='★  '+prize.join('   +   ');$('prize').hidden=false
+ toastTimer=setTimeout(()=>$('prize').hidden=true,3400)
+}
+function careerView(){
+ ranks()
+ $('boardTitle').textContent='CAREER   /   RANK '+rankLevel()
+ $('boardHint').textContent=rankXP()+' / '+(400*rankLevel()**2)+' XP   •   '+career.kills+' KILLS   •   '+career.bosses+' BOSSES   •   BEST ENDLESS CLEAR '+career.endless
+ $('rows').innerHTML='<div class="medals">'+medals.map(([name,hint,test])=>'<div class="'+(test()?'earned':'')+'"><strong>'+(test()?'★ ':'◇ ')+name+'</strong><br>'+hint+'</div>').join('')+'</div>'
+}
+$('career').onclick=careerView
+$('infinite').onclick=()=>{selectEndless=true;showPanel('rig')}
+$('returnInfinite').onclick=()=>resumeRun(true,endlessSave)
 function options(){
+ $('modeLinks').hidden=paused
+ $('returnInfinite').hidden=!endlessSave
+ $('returnInfinite').textContent='RESUME ∞   /   R'+(endlessSave?.wave||1)
+ $('career').textContent='CAREER   •   LV '+rankLevel()
+ $('menu').classList.toggle('paused',paused)
  $('home').hidden=!paused
  let available=!!checkpoint&&!paused
  $('resume').hidden=!available
- $('start').textContent=label(paused?'✕ RESUME':available?'L1  NEW RUN':'✕ NEW RUN')
+ $('start').textContent=label(paused?'✕ RESUME':available?'L1  NEW CAMPAIGN':'✕ CAMPAIGN')
  $('record').textContent=(available?'SAVED   •   ROUND '+checkpoint.wave+'   /   '+checkpoint.points+' PTS      ':'')+'BEST   '+(historyRows[0]?.[0]||0).toLocaleString()+' PTS'
 }
 function storeState(clear=false){
  let value=clear?null:{reserve,altitude,rise,jumps,clockLeft,stage,wave,points,hp,kills,x,z,yaw,pitch,tm,bots,shots,ammo,gun,charge,reload,span,miss,dash,cd,delay,build}
- let body=JSON.stringify(value);checkpoint=JSON.parse(body)
+ const snapshot=value?JSON.parse(JSON.stringify(value)):null
+ if(build.endless)endlessSave=snapshot
+ else checkpoint=snapshot
+ let body=JSON.stringify({format:2,campaign:checkpoint,endless:endlessSave,career})
  if(hosted)saving=fetch('save/'+(++revision),{method:'POST',body,keepalive:true}).then(r=>r.json()).then(ok=>{if(!ok)throw Error()}).catch(()=>{$('record').textContent='SAVE FAILED';return false})
  else localStorage.siegeSave=body
 }
-function resumeRun(mouse){
- if(!checkpoint||playing)return
- let data=checkpoint;let savedStart=data.build.start;build=data.build;capacity();reset();wave=data.wave-1;spawn();build.start=savedStart||{points:0,kills:0,hp:maxhp(),gun:kit()[0]};stage=data.stage||(data.build.shop?3:1)
+function resumeRun(mouse,data=checkpoint){
+ if(!data||playing)return
+ let savedStart=data.build.start;build=data.build;capacity();reset();wave=data.wave-1;spawn();build.start=savedStart||{points:0,kills:0,hp:maxhp(),gun:kit()[0]};stage=data.stage||(data.build.shop?3:1)
  ;({wave,points,hp,kills,x,z,yaw,pitch,tm,bots,shots,ammo,gun,charge,reload,span,miss,dash,cd,delay,build}=data);reserve=data.reserve||supply();altitude=data.altitude||0;rise=data.rise||0;jumps=data.jumps||0;clockLeft=data.clockLeft??waveTime();dash=min(dash,2.33)
  while(ammo.length<4)ammo.push(cap[ammo.length]);while(charge.length<4)charge.push(0)
  for(let j=0;j<4;j++)if(!kit().includes(j))ammo[j]=reserve[j]=charge[j]=0
@@ -418,6 +472,7 @@ async function scores(path=''){
 function ranks(){
  board.hidden=!board.hidden
  if(board.hidden)return
+ $('boardTitle').textContent='HIGH SCORES  //  TOP 10';$('boardHint').textContent='100 per hostile  •  500 per boss  •  Both modes'
  guardPad()
  let head='<table><thead><tr><th>RANK</th><th>NAME</th><th>SCORE</th><th>ROUND</th><th>KILLS</th><th>DATE</th></tr></thead><tbody>'
  $('rows').innerHTML=head+historyRows.slice(0,10).map(([p,w,k,d,n],i)=>'<tr><td>'+(i+1)+'</td><td>'+(/^[A-Z0-9_-]{1,8}$/.test(n)?n:'LEGACY')+'</td><td>'+Number(p).toLocaleString()+'</td><td>'+Number(w)+'</td><td>'+Number(k)+'</td><td>'+String(Number(d)).replace(/(....)(..)(..)/,'$2/$3/$1')+'</td></tr>').join('')+'</tbody></table>'
@@ -437,7 +492,7 @@ function sample(i,vol=1,pan=0,rate=1){
  function amplifier(){amp.gain.value=vol;p.pan.value=clamp(pan,-1,1);src.connect(amp).connect(p).connect(bus);src.start()}
 }
 let intensity=0,combat=0,fired=0,impulse=0,feedback=true,sent='idle',muted=false,beat=0
-function pulse(n){if(feedback&&n===3)recoilUntil=performance.now()+1320;combat=min(1,combat+(n===3?.72:n===7?.09:n===1?.18:.4));if(impulse!==3)impulse=n}
+function pulse(n){if(n===3&&playing&&hp>maxhp()*.3)taunt("pain");if(feedback&&n===3)recoilUntil=performance.now()+1320;combat=min(1,combat+(n===3?.72:n===7?.09:n===1?.18:.4));if(impulse!==3)impulse=n}
 $('fx').onclick=()=>{feedback=!feedback;if(!feedback&&webMotor)try{webMotor.reset()}catch{}$('fx').textContent=label('△ FEEDBACK • ')+(feedback?'ON':'OFF')}
 function audioStart(){if(muted)return;
  if(!ac){ac=new AudioContext();loadClips()}
@@ -515,7 +570,7 @@ function updateLabels(){
  $('fx').textContent=label('△ FEEDBACK • ')+(feedback?'ON':'OFF')
  $('sound').textContent=label('□ AUDIO • ')+(muted?'OFF':'ON')
  $('test').textContent=label('R1 TEST DAMAGE')
- if($('title').querySelector('b'))$('desc').innerHTML=label('The night shift went to hell. Punch out alive.<br>6 arenas   /   12 rounds   /   36 waves<br>△ / L1 cycle weapons　 •　 R1 reload　 •　 L2 aim')
+ if($('title').querySelector('b'))$('desc').innerHTML=label('Campaign  /  12 rounds across 6 arenas<br>Endless  /  Survive escalating rounds with a separate save<br>△ / L1 cycle weapons　 •　 R1 reload　 •　 L2 aim')
  $('gyro').textContent=family===0?'GYRO '+(gyro?'ON':'OFF'):'GYRO • PS5 ONLY';if(panel)displayPanel()
  if(!playing)options()
 }
@@ -650,7 +705,7 @@ function navRows(){
  if(settings)return [['sound','fx'].map($),['test','gyro'].map($),['layout','swapFace'].map($),['turnStyle','quality'].map($),[$('done')]]
  if(!board.hidden)return [[$('back')]]
  if(panel)return [Array.from($('cards').children),Array.from($('actions').children)].filter(a=>a.length)
- return [[$('resume'),$('start'),$('home')].filter(btn=>!btn.hidden),['rank','prefs','fullscreen','exitGame'].map($)]
+ return [[$('resume'),$('start'),$('home')].filter(btn=>!btn.hidden),...(!paused?[[$('infinite'),$('returnInfinite')].filter(b=>!b.hidden)]:[]),['career','rank','prefs'].map($),['fullscreen','exitGame'].map($)]
 }
 function highlight(btn){
  if(btn===navButton&&btn.classList.contains('padChoice'))return
@@ -662,6 +717,7 @@ function highlight(btn){
 function selectButton(btn){
  if(btn.id==='resume')resumeRun(false)
  else if(btn.id==='start')deploy(false)
+ else if(btn.id==='returnInfinite')resumeRun(false,endlessSave)
  
  else if(btn.parentNode===$('cards'))choose(Array.from($('cards').children).indexOf(btn),false)
  else btn.click()
@@ -860,8 +916,8 @@ void main(){
  float shade=0.;
  if(heldGun<.5&&terrain<.5&&abs(n.y)>.13&&max(abs(sunUV.x-.5),abs(sunUV.y-.5))<.495){
  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
- vec2 d=texture2D(shadowTex,sunUV.xy+vec2(float(i),float(j))*.00085).rg;
- shade+=step(d.r+d.g/255.+.0025+.003*(1.-abs(n.y)),sunUV.z)/9.;}
+ vec2 d=texture2D(shadowTex,sunUV.xy+vec2(float(i),float(j))*.00055).rg;
+ shade+=step(d.r+d.g/255.+.00125+.002*(1.-abs(n.y)),sunUV.z)/9.;}
  }
  if(light<.5){
  color*=mix(vec3(1.16,1.06,.94),vec3(.56,.64,.78),shade);
@@ -946,7 +1002,7 @@ for(let size of [8,16,32,64,128,256,512]){
 g.texImage2D(g.TEXTURE_2D,0,g.RGBA,512,512,0,g.RGBA,g.UNSIGNED_BYTE,pix);g.generateMipmap(g.TEXTURE_2D)
 
 const depthLoc=g.getUniformLocation(pg,'depthOnly'),heldLoc=g.getUniformLocation(pg,'heldGun'),flareLoc=g.getUniformLocation(pg,'fireLight'),zoneLoc=g.getUniformLocation(pg,'zone')
-const shadowMap=g.createFramebuffer(),shadowDepth=g.createRenderbuffer(),sm=g.createTexture(),size=1024
+const shadowMap=g.createFramebuffer(),shadowDepth=g.createRenderbuffer(),sm=g.createTexture(),size=2048
 g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,sm)
 g.texImage2D(g.TEXTURE_2D,0,g.RGBA,size,size,0,g.RGBA,g.UNSIGNED_BYTE,null)
 for(let k of [g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.NEAREST)
@@ -1287,6 +1343,32 @@ function replyIndex(clip){
  if([34,52,53].includes(clip))return 3
  return -1
 }
+const taunts=[["Punch out, asshole.","Another shift covered.","That's your two weeks.","Keep the change, tin can.","Some assembly required.","You picked the wrong union.","Hope you kept the box.","Take five. Take forever.","That's a whole damn department.","Now we're short staffed.","Anybody else want overtime?","I'm taking both breaks.","Bad dog. Worse engineering.","Grounded, you flying toaster.","Nice scope. Shame about the head.","Heal that, smartass.","Management can kiss my ass.","Put that on my timesheet.","I'm too old for this shit.","That better count as sick leave."],["Knock knock, dickhead!","Found the soft bit!","Ha! Do that again!","You dropped your face!","That's my good side!","Get up! I'm still mad!","Cleanup on every aisle!","I love this job!","Line up, you beautiful idiots!","Is that all you've got?","I can do this all night!","Who's next? Both of you?","Fetch your teeth!","Get down here, you flying prick!","How's the view down there?","Medic! Oh, wait.","Big bastard fell hard!","I want his parking space!","Oh, now it's personal!","You chipped my tooth!"],["I found the off switch.","Oh good, spare parts.","That's out of warranty.","Your fan was rattling.","I'm keeping that motherboard.","Nice welds. Terrible aim.","That fixed the squeak.","Straight into the recycling.","Bulk uninstall complete.","I love a clean workshop.","There goes the server budget.","So much for redundancy.","Who put teeth on a vacuum?","Your flight trial just expired.","I'll take that lens.","Physician, repair thyself.","Oh, that's a lot of copper.","I've got plans for that chassis.","That's my soldering arm!","Well, that voids my warranty."],["You blinked.","Send someone competent.","You were a little off.","Almost impressive.","Should've stayed in cover.","I barely had to aim.","You made that embarrassingly easy.","I was aiming for the other one.","They keep forming a line.","How considerate. A group photo.","Anybody here shoot back?","I'm running out of targets.","Sit. Stay.","Clear skies.","Second best is still dead.","That was my favorite target.","All that armor. One little gap.","I expected a longer meeting.","All right. Who touched me?","Steady. Breathe. Return the favor."]]
+let barkAfter=0
+function chooseTaunt(rig,kind){
+ const recent=career.lines[rig],specific={hound:12,drone:13,sniper:14,medic:15}[kind]
+ const range=(n,k)=>Array.from({length:k},(_,i)=>i+n)
+ let choices=kind==='pain'?[18,19]:kind==='boss'?[16,17]:kind==='chain'?range(8,4):specific!==undefined?[specific]:[]
+ choices=choices.filter(i=>!recent.includes(i))
+ if(!choices.length&&kind!=='pain'&&kind!=='boss')choices=range(0,12).filter(i=>!recent.includes(i)&&(i<8||kind==='chain'))
+ if(!choices.length&&kind!=='pain'&&kind!=='boss')choices=range(0,8).sort((a,b)=>recent.lastIndexOf(a)-recent.lastIndexOf(b)).slice(0,1)
+ if(!choices.length)return -1
+ const k=choices[Math.floor(rand()*choices.length)]
+ recent.push(k);if(recent.length>10)recent.shift()
+ return k
+}
+function taunt(kind){
+ if(!playing||paused||chatter||queuedStreak||hp<=0||activeClock<radioUntil||activeClock<barkAfter)return
+ const rig=build.rig,k=chooseTaunt(rig,kind)
+ if(k<0)return
+ const clip=100+rig*20+k,duration=clips[clip]?.duration||2.5
+ const call=chatter={id:22,reply:true,voice:muted?null:sample(clip,.92),clip}
+ const el=$('comms')
+ el.dataset.reply=rigs[rig][0];el.style.setProperty('--speaker',rigs[rig][6])
+ el.textContent=taunts[rig][k];el.hidden=false
+ radioUntil=activeClock+duration+.12;barkAfter=activeClock+6+rand()*3
+ setTimeout(()=>{if(chatter===call)silenceRadio()},duration*1000)
+}
 let lastReply=-1,replyAfter=0
 const radioPools={
  0:[11,40,41,42,43,44,59],1:[12,45,46],2:[13,47,48],3:[14,15,49,50],
@@ -1337,8 +1419,10 @@ function dispatchLine(id){
  const rig=build.rig,k=replyIndex(clip)
  setTimeout(()=>{
   if(chatter!==call)return
+  if(id>=5&&id<=7){silenceRadio();radioUntil=barkAfter=0;taunt('boss');return}
   if(k<0||!playing||paused||hp<=0||build.rig!==rig||queuedStreak||
-     (k!==0&&(activeClock<replyAfter||lastReply===k)))return silenceRadio()
+     (k!==0&&(activeClock<replyAfter||lastReply===k||career.replies[rig].includes(k))))return silenceRadio()
+  career.replies[rig].push(k);if(career.replies[rig].length>3)career.replies[rig].shift()
   lastReply=k;replyAfter=activeClock+10
   const index=replySample(rig,k),seconds=clips[index]?.duration||2.6
   call.reply=true;call.voice=muted?null:sample(index,1.12)
@@ -1359,7 +1443,22 @@ function deathCall(source){
  return [19+id,[[0,fatalLines[id]],[4900,'']]]
 }
 const bossNames=['THE FOREMAN','BONE PRESS','THE DIRECTOR']
-function bossTier(){return clamp(Math.floor(wave/4)-1,0,2)}
+function bossTier(){return max(0,Math.floor(wave/4)-1)%3}
+// Broken-armor phase. A radial salvo, a second jump, or a rotating spiral.
+function bossPhase(v,dt){
+ if(!v.broken)return
+ const tier=bossTier()
+ v.phaseTimer=(v.phaseTimer??2)-dt
+ if(v.phaseTimer>0)return
+ v.phaseTimer=[4.8,5.5,.44][tier]
+ if(tier===1){if(!v.ripple)v.quake=0;else v.echo=true;return}
+ const count=tier===0?14:3
+ v.spin=(v.spin||0)+.34
+ for(let n=0;n<count;n++){
+  const a=v.spin+Math.PI*2*n/count
+  shots.push({source:'WALKER',power:12,x:v.x,z:v.z,y:1.14,a:12*S(a),b:12*C(a),h:0})
+ }
+}
 function seismic(v,dt){
  if(!v.ripple){
   v.quake=(v.quake??1.7)-dt
@@ -1370,12 +1469,12 @@ function seismic(v,dt){
   return
  }
  let q=v.ripple
- q.r+=dt*(wave===12?12:9)
+ q.r+=dt*(bossTier()===2?12:9)
  if(!q.hit&&abs(H(x-q.x,z-q.z)-q.r)<.76&&altitude<.85&&dash<=2.34){
   if(hp>0)lastDamage='SHOCKWAVE'
   q.hit=true;hp-=max(10,19-countMod(6));pulse(3);red=.36;sample(2)
  }
- if(q.r>51){v.ripple=null;v.quake=1.7}
+ if(q.r>51){v.ripple=null;v.quake=v.echo?.12:1.7;v.echo=false}
 }
 
 function loseSignal(){
@@ -1475,7 +1574,7 @@ function lossKey(e){
 function spawn(){
  tape=[];recordAt=-1;lastDamage='';healthWarned=false;queuedStreak=null;radioUntil=0;lastReply=-1;replyAfter=0;silenceRadio()
 turnTime=turnLock=0;altitude=rise=jumps=0;slideLeft=tapLeft=burstLeft=0;dash=0;combo=chain=bonus=evade=indicator=0;
- charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;if(build.fuelRound!==wave){build.grenade=null;build.usedGL=false;build.spent=[];build.fuelRound=wave}stage=1;arena=Math.floor((wave-1)/2);sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
+ charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;if(build.fuelRound!==wave){build.grenade=null;build.usedGL=false;build.spent=[];build.fuelRound=wave}stage=1;arena=Math.floor((wave-1)/2)%6;sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
  {
 x=0;z=-17.8;yaw=pitch=0;generateArena()}
  build.start={points,kills,hp,gun:kit().includes(gun)?gun:kit()[0]}
@@ -1483,21 +1582,22 @@ x=0;z=-17.8;yaw=pitch=0;generateArena()}
 }
 function sendWave(){
  clockLeft=waveTime();notice=1.9;delay=0;chain=combo=0
- let elevated=false,count=2+stage+Math.floor((wave-1)*.54)
+ let elevated=false,count=2+stage+min(12,Math.floor((wave-1)*.54))
  for(let i=0;i<count;i++){let a=i*6.283/count+.31*wave+stage*1.61,b=19.4*S(a),d=19.4*C(a)
  if(H(x-b,z-d)<7){b=-b;d=-d}
  let boss=stage===3&&i===0&&wave%4===0,k=i+(stage-1)*2,kind=boss?'walker':k%7===2?'hound':wave>=2&&k%7===3?'sniper':wave>=3&&k%8===5?'medic':k%3===1?'drone':'trooper',scout=kind==='medic'||kind==='drone'
  let health=boss?34+wave*3:kind==='hound'?4+sector:kind==='medic'?6+sector:kind==='sniper'?9+sector*3:scout?4+sector:5+sector*2
+ if(build.endless&&!boss)health+=Math.floor((wave-1)/12)*2
  bots.push({x:b,z:d,y:kind==="hound"?.8:1.35,r:a,boss,scout,kind,h:health,full:health,cd:1.3+i*.26,hurt:0});let v=bots[bots.length-1]
  if(v.scout&&nearPlatform(b,d,1.55))v.y=7.1
  if((kind==='sniper'||kind==='trooper'&&!elevated)&&perch(v))elevated=true;else placeEnemy(v,true)}}
-function reset(){heard.clear();asideReady=0;actions=[];activeClock=turnTime=turnLock=0;lastShotAt=-1;intensity=combat=0;points=0;particles=[];x=0;z=-12;yaw=pitch=wave=kills=cd=dash=reload=gun=red=hit=flash=delay=0;hp=maxhp();bots=[];spawn()}
+function reset(){heard.clear();asideReady=0;actions=[];barkAfter=activeClock=turnTime=turnLock=0;lastShotAt=-1;intensity=combat=0;points=0;particles=[];x=0;z=-12;yaw=pitch=wave=kills=cd=dash=reload=gun=red=hit=flash=delay=0;hp=maxhp();bots=[];spawn()}
 reset()
 options()
 function stop(label,resume=false){if(chatter?.id!==7||label!=='SECURED')silenceRadio();stepTurn(1);if(!resume)guardPad();navButton=null;if(resume)storeState();else if(playing){
  storeState(true);qualify()}
- playing=false;paused=resume;keys={};fire=aim=false;document.exitPointerLock?.();menu.style.display='flex';$('title').textContent=label;$('desc').textContent='Round '+wave+' / 12  •  Wave '+stage+'/3   •   '+kills+' hostiles down   •   '+points+' points';$('start').textContent=resume?'RESUME  ❯':'REDEPLOY  ❯';options()}
-$('start').onclick=()=>deploy(true);function deploy(mouse){releaseWait=0;fire=pfire=false;triggerReady=false;if(!mouse)cv.focus();if(!paused){showPanel('rig');return}storeState();paused=false;playing=true;menu.style.display='none';audioStart();if(mouse)cv.requestPointerLock()?.catch(()=>{});tone(240,.4,850,'sine')}
+ playing=false;paused=resume;keys={};fire=aim=false;document.exitPointerLock?.();menu.style.display='flex';$('title').textContent=label;$('desc').textContent='Round '+wave+(build.endless?' / ∞':' / 12')+'  •  Wave '+stage+'/3   •   '+kills+' hostiles down   •   '+points+' points';$('start').textContent=resume?'RESUME  ❯':'REDEPLOY  ❯';options()}
+$('start').onclick=()=>deploy(true);function deploy(mouse){releaseWait=0;fire=pfire=false;triggerReady=false;if(!mouse)cv.focus();if(!paused){selectEndless=false;showPanel('rig');return}storeState();paused=false;playing=true;menu.style.display='none';audioStart();if(mouse)cv.requestPointerLock()?.catch(()=>{});tone(240,.4,850,'sine')}
 document.onpointerlockchange=()=>{if(!document.pointerLockElement&&playing)stop('PAUSED',true)}
 onblur=()=>{if(playing)stop('PAUSED',true)}
 onmousemove=e=>{if(playing&&!turnTime){yaw+=e.movementX*(aim?(gun===3?.00052:.001): .0023);pitch=clamp(pitch-e.movementY*(aim?(gun===3?.00052:.001): .0023),-1.25,1.25)}}
@@ -1762,7 +1862,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  stepGrenade(dt);walk+=H(x-ox,z-oz)*1.8;build.coil-=dt;build.turret-=dt;if(cd<=0&&!reload&&(fire||pfire||burstLeft))shoot()
  ring=max(0,ring-dt);if(beam&&(beam.life-=dt)<0)beam=null
  for(let v of bots){let oldX=v.x,oldZ=v.z;v.y=v.kind==="hound"?.8+(v.air||0):v.boss?1.65:v.scout?v.y:(v.base||0)+(v.kind==='sniper'?1.59:1.22);let climbing=v.scout&&fly(v,dt);v.hurt-=dt
- if(v.boss){if(wave!==8)mortar(v,dt);if(wave>=8)seismic(v,dt)}
+ if(v.boss){if(bossTier()!==1)mortar(v,dt);if(bossTier()!==0)seismic(v,dt);bossPhase(v,dt)}
  if(v.kind==='sniper'&&sniperBlink(v,dt))continue
  if(v.stunned>0){v.stunned-=dt;v.pace=0;continue}
  let A=x-v.x,B=z-v.z,D=max(.1,H(A,B)),f=clamp(D-(v.scout?3:v.boss?7:5),-3,v.scout?4.8:2.9),s=(v.r%2>1?1:-1)*(v.scout?3:1.8)+S(tm*2+v.r)
@@ -1820,13 +1920,13 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  v.lock=[x+clamp((x-ox)/dt,-7,7)*ahead,z+clamp((z-oz)/dt,-7,7)*ahead,eyeHeight()]
  }}
  if(v.cd<=0&&!hidden){
- let velocity=(v.kind==="sniper"?56+wave*.68:13.7+wave*.57)*(.88**countMod(16)),lead=min(.52,D/velocity)*(v.scout?.66:.38)
+ let velocity=(v.kind==="sniper"?56+min(wave,22)*.68:13.7+min(wave,22)*.57)*(.88**countMod(16)),lead=min(.52,D/velocity)*(v.scout?.66:.38)
  let angle=Math.atan2(A+clamp((x-ox)/dt||0,-6,6)*lead,B+clamp((z-oz)/dt||0,-6,6)*lead)
  let aimY=1.65+altitude,range=D
  if(v.lock){angle=Math.atan2(v.lock[0]-v.x,v.lock[1]-v.z);range=max(.8,H(v.lock[0]-v.x,v.lock[1]-v.z));aimY=v.lock[2]??aimY;v.lock=null}
- for(let offset of v.boss?(wave===8?[-.09,.09]:wave===12?[-.42,-.21,0,.21,.42]:v.h<22?[-.32,-.16,0,.16,.32]:[-.18,0,.18]):[0])shots.push({source:v.kind,power:v.boss?17:v.kind==="trooper"?14:0,heavy:v.kind==="sniper",x:v.x,z:v.z,y:v.y,a:S(angle+offset)*velocity,b:C(angle+offset)*velocity,h:(aimY-v.y)*velocity/range})
+ for(let offset of v.boss?(bossTier()===1?[-.09,.09]:bossTier()===2?[-.42,-.21,0,.21,.42]:v.h<22?[-.32,-.16,0,.16,.32]:[-.18,0,.18]):[0])shots.push({source:v.kind,power:v.boss?17:v.kind==="trooper"?14:0,heavy:v.kind==="sniper",x:v.x,z:v.z,y:v.y,a:S(angle+offset)*velocity,b:C(angle+offset)*velocity,h:(aimY-v.y)*velocity/range})
  if(v.kind==="sniper")v.cd=2.65-.12*sector;else if(!v.boss&&!v.scout&&wave>=3&&!v.burst){v.cd=.27;v.burst=true}
- else{v.burst=false;v.cd=v.boss?(v.h<22?.9:1.12):2.6-wave*.078+rand()*.68}
+ else{v.burst=false;v.cd=v.boss?(v.h<22?.9:1.12):2.6-min(wave,20)*.078+rand()*.68}
  sample(0,min(.58,3/D),(-A*C(yaw)+B*S(yaw))/D,v.boss?.52:1.36)
  }}
  shots=shots.filter(q=>{
@@ -1846,8 +1946,15 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  if(was!==Math.ceil(clockLeft)&&was<=4)note(was===1?1020:570,.09,.04,'triangle',was===1?810:430)
  if(!clockLeft&&stage<3){stage++;sendWave();storeState()}
  }else{
- if(!delay){if(stage===2)aside(4);points+=(stage===3?250:75)+Math.ceil(clockLeft)*20;shots=[]}
- if(stage===3&&wave===12)return stop('SECURED')
+ if(!delay){
+ if(stage===3){
+  career.rounds++
+  if(build.endless)career.endless=max(career.endless,wave)
+  else if(wave===12)career.won=1
+  award()
+ }
+ if(stage===2)aside(4);points+=(stage===3?250:75)+Math.ceil(clockLeft)*20;shots=[]}
+ if(stage===3&&wave===12&&!build.endless)return stop('SECURED')
  let left=Math.ceil(3-delay);delay+=dt
  if(left!==Math.ceil(3-delay))note(left===1?980:520,.13,.045,'triangle',430)
  if(delay>=3){delay=0
@@ -1953,6 +2060,50 @@ function draw(){
  scene(false)
  if(detail)optics()
 }
+function skyline(t){
+ // Outside the playable boundary. Each district has its own silhouette.
+ for(let side of [-1,1]){
+  if(arena===0){
+   const X=side*17
+   bone([X,10,29],[X,19,29],.66,.66,0x232536,10)
+   bone([X+side*3,17,29],[X-side*9,17,29],.56,.48,0x8e5633,8)
+   for(let u of [-1,1])bone([X,19,29],[X+u*5,17,29],.08,.08,0x121621)
+   let Q=X-side*(6+2*S(t*.42+side))
+   bone([Q,17,29],[Q,13.1,29],.11,.1,0x121621)
+   box(Q,13.2,29,1.7,.5,1.7,0xff8c29,0,1,10)
+  }else if(arena===1){
+   for(let j=0;j<6;j++){
+    let X=side*(7.6+j*2.4),H=11+2*S(j+side)
+    box(X,H*.5,23.86,.34,H,.1,0xfc4513,0,1)
+    box(X,H*(.5+.46*S(t*2+j)),23.77,.18,1.2,.1,0xffd57a,0,1)
+   }
+  }else if(arena===2){
+   for(let k=0;k<15;k++){
+    let X=side*(4+k*1.3),h=1.6+4*(1+S(k*38))
+    bone([X,12,24],[X+.4,12-h,24],.32,.43,0x96ddee,8)
+    box(X,12,24,1.5,1,1.4,0xcceaff,0,0,7)
+   }
+  }else if(arena===3){
+   for(let j=0;j<7;j++){
+    let z=-17+j*6,h=11+4*C(j*.9)
+    const rib=q=>[side*(25-7*q*q),h*q,z+.9*q]
+    for(let k=0;k<5;k++)bone(rib(k/5),rib((k+1)/5),1.45-k*.22,1.62-k*.24,0xcab18a,8)
+   }
+  }else if(arena===4){
+   for(let j=0;j<4;j++){
+    const a=side*(8+j*3.3),h=15+6*S(j*4+side)
+    box(a,h*.5,31,3,h,4,0x19192c)
+    for(let k=0;k<6;k++)box(a,h-1-k*.8,28.9,2.8,.12,.15,k%2?0xff36a0:0x30eaff,0,1)
+   }
+  }else{
+   for(let j=0;j<20;j++){
+    const ring=q=>[side*18*C(q),5+18*S(q),31]
+    bone(ring(j*Math.PI/40),ring((j+1)*Math.PI/40),.55,.85,0x5cfded,8,1)
+    if(j%3===0)box(...ring(j*Math.PI/40),1.46,1.48,2,0x182330,0,0,8)
+   }
+  }
+ }
+}
 function landmark(time){
  const ink=0x182333,steel=0x495365,hot=[0xff7b21,0xff3814,0x66ddff,0xffdc94,0xff2c96,0x75ffde][arena]
  for(let side of [-1,1]){
@@ -2021,7 +2172,7 @@ function scene(depth){
  g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT);g.uniform3f(u.eye,x,throughScope()?eyeHeight():eyeHeight()+.03*S(walk)+.045*kick,z);g.uniform4f(u.cam,C(yaw),S(yaw),C(pitch),S(pitch))
  if(!depth){g.uniform1f(region,arena);g.uniform1f(terrain,-1);g.depthMask(false)
  box(x,eyeHeight(),z,90,90,90,0);g.depthMask(true);g.uniform1f(terrain,0)}
- if(!depth)landmark(clock)
+ if(!depth){landmark(clock);skyline(clock)}
  box(0,-.3,0,47,.55,47,dark)
  g.uniform1f(finish,1)
  for(let i=-22;i<=22;i+=4)for(let j=-22;j<=22;j+=4)box(i,-.05,j,3.986,.1,3.986,floor)
@@ -2269,10 +2420,10 @@ for(let [a,b,w,d,h] of decks){
  g.uniform1f(armor,1);for(let v of playing||paused?bots:[{x:3.83,z:-10.3,y:1,r:0,boss:true,cd:0}]){let a=Math.atan2(x-v.x,z-v.z),X=v.x,Z=v.z,y=v.y
  if(!playing&&!paused)a+=.33*S(clock*.53)
  let base=(v.base||0)+(v.air||0),scale=v.boss?1.64:v.kind==="sniper"?1.07:1
- if(playing&&v.cd<.36&&v.cd>0){
+ if(!depth&&playing&&v.cd<.36&&v.cd>0){
  let glow=.09+.085*(1+S(clock*32))
  box(X,v.scout?y+.65:base+2.46*scale,Z,glow,glow,glow,0xff5121,0,1,1)}
- if(playing){let h=v.full||(v.boss?34+wave*3:v.scout?4+sector:5+sector*2)
+ if(!depth&&playing){let h=v.full||(v.boss?34+wave*3:v.scout?4+sector:5+sector*2)
  if(v.h<h){let width=1.25*scale,frac=v.h/h
  box(X,v.scout?y+.8:v.kind==="hound"?base+1.66:base+2.46*scale,Z,width,.085,.035,0x242535,a)
  box(X,v.scout?y+.8:v.kind==="hound"?base+1.66:base+2.46*scale,Z,width*frac,.062,.047,0xff6144,a,1)}
@@ -2295,7 +2446,7 @@ for(let [a,b,w,d,h] of decks){
  if(!v.hurt||v.hurt<0){if(sniper)shell=0x411c55;if(medic)shell=0x8dcfb3;else if(v.scout)shell=0x8f2112}
  if(sniper)eye=0xf65aff
  if(medic)eye=0x54ff96
- part(.24,.047-(v.air||0),-.18,1.82,.04,1.26,0x302e33,0,1)
+
  if(v.kind==='hound'){
  let gait=tm*17+v.r,h=.79+(v.leap?(v.air?.07:-.19):.095*C(2*gait)),plate=v.hurt>0?0xffffff:0x9e4927
  limb([0,h,-.71],[0,h+.08,.52],.62,.62,metal)
@@ -2841,7 +2992,7 @@ for(let [a,b,w,d,h] of decks){
  rect(260,24,152,53,'#1c1412ea');txt(stage<3?'NEXT WAVE':t?'TIME BONUS':'OVERTIME',270,44,14,mint)
  txt(stage===3?(t?'+'+t*20+' PTS':'CLEAR ALL'):t+' SEC',270,68,19,t<=5?'tomato':mint)
  rect(260,77,152*clockLeft/waveTime(),4,t<=5?'tomato':mint)}
- rect(24,24,227,70,'#1c1412ea');txt('ROUND '+wave+' / 12',38,54,23,mint);txt('WAVE '+stage+'/3    •    '+bots.length+' LEFT',38,80,16)
+ rect(24,24,227,70,'#1c1412ea');txt('ROUND '+wave+(build.endless?' / ∞':' / 12'),38,54,23,mint);txt('WAVE '+stage+'/3    •    '+bots.length+' LEFT',38,80,16)
  rect(25,Y-80,224,55,'#160f0efa')
  c.imageSmoothingEnabled=false;c.drawImage(faces[build.rig],26,Y-88,73,62)
  txt('HEALTH',108,Y-63,12,'#edb581');txt(hp,107,Y-34,29,hp>30?mint:'tomato')
@@ -2852,7 +3003,7 @@ for(let [a,b,w,d,h] of decks){
  if(walker){
  let p=walker.strike,w=min(320,W*.32)
  c.save();c.textAlign='center'
- txt(p?'MORTAR   /   '+p.t.toFixed(1)+'s   /   '+(H(x-p.x,z-p.z)<3.6?'MOVE!':'CLEAR'):walker.ripple&&walker.ripple.r<H(walker.ripple.x-x,walker.ripple.z-z)+1?'SHOCKWAVE  /  JUMP':bossNames[bossTier()],W/2,103,18,p?'#ffb32c':'#fff0d5')
+ txt(p?'MORTAR   /   '+p.t.toFixed(1)+'s   /   '+(H(x-p.x,z-p.z)<3.6?'MOVE!':'CLEAR'):walker.ripple&&walker.ripple.r<H(walker.ripple.x-x,walker.ripple.z-z)+1?'SHOCKWAVE  /  JUMP':walker.broken?['CROSSFIRE  /  JUMP','AFTERSHOCK  /  JUMP','SPIRAL  /  KEEP MOVING'][bossTier()]:bossNames[bossTier()],W/2,103,18,p?'#ffb32c':'#fff0d5')
  rect(W/2-w/2,112,w,6,'#351c18');rect(W/2-w/2,112,w*walker.h/walker.full,6,'#ff4723');c.restore()
  }
  if(combatTime>0){c.save();c.textAlign='center';txt(combatMsg,W/2,Y*.41,18,'#79ffff');c.restore()}

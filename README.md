@@ -6,6 +6,16 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 ![The Foreman and the ARC-9 in a staged gameplay preview](docs/foreman.png)
 
+## Career and Endless
+
+Choose Campaign for 12 rounds or Endless for repeated tours of all six districts. Each mode has its own checkpoint. Starting over replaces the save for that mode when you pick a class. Older campaign saves load automatically. Both modes share the top ten scores.
+
+Open Career to see ten local achievements and your rank. Earn 10 XP per kill, an additional 250 per boss, 100 per completed round and 15 per perfect reload. Rank tracks your career without boosting combat stats. Career tracking starts with this version.
+
+Once their armor breaks, the Foreman fires radial salvos, Bone Press chains shockwaves and the Director launches a rotating spiral. Jump or move between the shots. In Endless, the boss cycle repeats every 12 rounds. When upgrades run out, a heal remains available.
+
+Each class also has 20 independent combat taunts. Recent lines are tracked by class across saves. The game contains strong language.
+
 ## Black Box replay
 
 Dispatch calls you **Rook** over the radio. The game includes 36 in-combat radio quips, nine cause-specific death calls and ten shuffled fallback jokes, all AI-voiced and subtitled. Your leaderboard name is separate. Three-kill streaks rotate through seven lines, including the two interns. Each class has ten voiced replies to Dispatch covering that joke, streaks, injuries and expensive damage, plus reloads, empty magazines, slides, grenades and sniper locks. High detail adds bloom and a sharper final image. Choose Fast in Settings for lower GPU load. Five- and ten-kill streaks each have three. Dispatch also reacts to missed reloads, sniper locks and teleports, fuel explosions, core hits and medic kills. Boss calls take priority.
@@ -21,7 +31,7 @@ Every class carries one grenade per round, shared across all three waves. Press 
 
 Snipers can teleport a short distance between shots. A violet ring shows the landing spot. They cannot blink during their laser lock.
 
-The soundtrack shuffles Metalmania and eight original AI-generated metal tracks (Foundry, Redline, Slag, Arc, Riot, Kiln, Razor and Orbit). The mixer adapts to combat intensity, keeps the playlist moving through menus, and overlaps songs for three seconds and lowers music under Dispatch. The opening track changes between launches.
+The soundtrack shuffles Metalmania and ten original AI-generated metal tracks (Foundry, Redline, Slag, Arc, Riot, Kiln, Razor, Orbit, Press and Sprint). The mixer adapts to combat intensity, keeps the playlist moving through menus, and overlaps songs for three seconds and lowers music under Dispatch. The opening track changes between launches.
 
 ## Fuel crates and walker attacks
 

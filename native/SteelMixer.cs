@@ -31,7 +31,7 @@ class Voice {public int id,pos;}
 static List<Voice> voices=new List<Voice>();
 static bool started;
 public static volatile bool radio;static double duck=1;public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
-static short[][] audio=new short[18][];
+static short[][] audio=new short[20][];
 static Playlist playlist;
 const int overlap=22050*3;
 static int current,incoming=-1,progress;
@@ -40,7 +40,7 @@ static void StartPlaylist(){
  string dir=Path.GetDirectoryName(file),path=Path.Combine(dir,"opening-track.txt");
  int previous=-1;
  try{if(File.Exists(path))previous=int.Parse(File.ReadAllText(path));}catch(Exception){}
- playlist=new Playlist(9,previous,new Random());
+ playlist=new Playlist(11,previous,new Random());
  current=playlist.Next();pos=progress=0;incoming=-1;
  try{Directory.CreateDirectory(dir);File.WriteAllText(path,current.ToString());}catch(IOException){}catch(UnauthorizedAccessException){}
 }
@@ -83,7 +83,7 @@ static void Mix(){
  int hs=Marshal.SizeOf(typeof(Header)),frames=384;
  IntPtr[] headers=new IntPtr[3],blocks=new IntPtr[3];
  try{
- for(int i=1;i<=17;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
+ for(int i=1;i<=19;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
  reader.BaseStream.Position=44;byte[] raw=reader.ReadBytes((int)reader.BaseStream.Length-44);audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);}
  StartPlaylist();
  Format fmt=new Format{tag=1,ch=2,rate=22050,bytes=88200,align=4,bits=16};

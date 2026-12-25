@@ -8,10 +8,10 @@ class TestMix{
  static void Main(){
   int prev=-1;
   for(int k=0;k<100;k++){
-   var deck=new Playlist(9,prev,new Random(k));
+   var deck=new Playlist(11,prev,new Random(k));
    for(int j=0;j<5;j++){
     var seen=new HashSet<int>();
-    for(int i=0;i<9;i++){
+    for(int i=0;i<11;i++){
      int song=deck.Next();
      if(!seen.Add(song)||song==prev)throw new Exception("shuffle");
      prev=song;
@@ -27,7 +27,7 @@ class TestMix{
   start.Invoke(null,null);
   if(first==(int)Field("current").GetValue(null))throw new Exception("opening");
   var audio=(short[][])Field("audio").GetValue(null);
-  for(int i=1;i<=17;i++)using(var f=new BinaryReader(asm.GetManifestResourceStream("s"+i))){
+  for(int i=1;i<=19;i++)using(var f=new BinaryReader(asm.GetManifestResourceStream("s"+i))){
    f.BaseStream.Position=44;var raw=f.ReadBytes((int)f.BaseStream.Length-44);
    audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);
   }

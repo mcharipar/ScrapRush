@@ -2,7 +2,19 @@ let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
-check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length,'every call has audio')
+for(let rig=0;rig<4;rig++){
+ const recent=[]
+ for(let j=0;j<60;j++){
+  const k=chooseTaunt(rig,'trooper')
+  check(k>=0&&!recent.includes(k)&&AUDIO[100+rig*20+k],'no quick repeats')
+  recent.push(k);if(recent.length>7)recent.shift()
+ }
+ career.lines[rig]=[]
+}
+check(navRows().flat().includes($('infinite')),'endless menu')
+careerView();check(!board.hidden&&document.querySelectorAll('.medals>div').length===10,'career screen');ranks()
+
+check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length+taunts.flat().length,'every call has audio')
 check(radioPools[0].includes(59)&&fieldLines[19].includes('interns'),'interns restored')
 for(let r=0;r<4;r++)for(let k=0;k<10;k++)check(replies[r][k]&&AUDIO[replySample(r,k)],'class response')
 check(new Set(replies.flatMap((row,r)=>row.map((_,k)=>replySample(r,k)))).size===40,'unique reply samples')
@@ -316,6 +328,15 @@ if(which===3){
  finishLoss(1,false);check(pending&&pending[0]===34567&&!checkpoint,'cash out')
  pending=null;$('entry').hidden=true;menu.style.display='none';playing=true
  hp=0;lastDamage='WALKER MORTAR';loseSignal();showLoss()
+}
+if(which===3){
+ pending=null;loss=null;paused=false;build=fresh();build.rig=0;reset();storeState()
+ const saved=checkpoint
+ build=fresh();build.endless=true;wave=11;spawn();playing=true;bots=[];stage=3;delay=0;update(.01)
+ check(playing&&career.endless>=12,'endless continues')
+ spawn();storeState();check(arena===0&&wave===13&&endlessSave.wave===13&&checkpoint===saved,'separate saves')
+ build.mods=limits.slice();stock();check(build.stock.every(Number.isInteger),'upgrade fallback')
+ for(let n of [16,20,24]){wave=n;shots=[];bossPhase({x:1,z:2,broken:true,phaseTimer:0},.01);check(shots.length===[14,0,3][bossTier()],'boss phase')}
 }
 function snap(){if(!loss)draw();check(g.getError()===0,'gl');document.title='PASS '+signatures.size;requestAnimationFrame(snap)}
 requestAnimationFrame(snap)

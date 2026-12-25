@@ -28,7 +28,7 @@ lock(gate){return File.Exists(checkpoint)?Convert.ToBase64String(File.ReadAllByt
 static string Store(StreamReader reader,long id){
 string line;int n=0;
 while(!string.IsNullOrEmpty(line=reader.ReadLine()))if(line.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase))int.TryParse(line.Substring(15),out n);
-if(n<1||n>64000)return "false";
+if(n<1||n>524288)return "false";
 char[] buf=new char[n];if(reader.ReadBlock(buf,0,n)!=n)return "false";
 lock(gate){
 if(id<=revision)return "true";
@@ -88,7 +88,7 @@ if(layout.Success){lock(gate){
  Directory.CreateDirectory(folder);
  File.WriteAllText(Path.Combine(folder,"pad"+layout.Groups[1].Value+".txt"),layout.Groups[2].Value+layout.Groups[3].Value);
  board="true";pad=true;}}
-var rank=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"scores/([0-9]{1,9},[0-9]{1,2},[0-9]{1,5},[A-Z0-9_-]{1,8})? HTTP/1[.]1$");
+var rank=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"scores/([0-9]{1,9},[0-9]{1,7},[0-9]{1,9},[A-Z0-9_-]{1,8})? HTTP/1[.]1$");
 if(rank.Success){board=Extras.Scores(rank.Groups[1].Value);pad=true;}
 var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-6])/([0123478])/([0-3])/([01])/([0-4])/([0-9]{1,3})/(-?[0-9]{1,9}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
 int trigger=int.Parse(match.Groups[5].Value),audioMode=int.Parse(match.Groups[3].Value);
