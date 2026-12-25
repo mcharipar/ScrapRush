@@ -30,7 +30,7 @@ function applyMotion(dt,p){
  pitch=clamp(pitch+rate(gx)*dt*.69,-1.25,1.25)
 }
 let clockLeft=0,slideLeft=0,tapLeft=0,runX=0,runZ=0,burstLeft=0
-function waveTime(){return 15+min(6,Math.floor(wave/3))+stage*2+(stage===3&&wave%4===0?12:0)}
+function waveTime(){return 15+min(6,Math.floor(wave/3))+stage*2+(stage===3&&wave%2===0?12:0)}
 let navRevision=0,decks=[];let altitude=0,rise=0,jumps=0
 function jump(){
  if(jumps>=2)return;action()
@@ -43,6 +43,7 @@ function eyeHeight(){return altitude+1.65-.82*min(1,slideLeft*7,(.72-slideLeft)*
 function dashPress(){if(tapLeft>0||dash<=0)action();
  if(tapLeft>0&&!jumps){tapLeft=0;slideLeft=.72;aside(2);noise(.36,570,.23);return}
  if(dash>0)return
+ if(countMod(30))hp=min(maxhp(),hp+4)
  if(countMod(26))shots=shots.filter(q=>{
  if(H(x-q.x,z-q.z,eyeHeight()-q.y)>5)return true
  sparks(q.x,q.y,q.z,6);return false})
@@ -52,6 +53,21 @@ function dashPress(){if(tapLeft>0||dash<=0)action();
  runX=(a*C(yaw)+b*S(yaw))/H(a,b);runZ=(b*C(yaw)-a*S(yaw))/H(a,b)
 }
 let arena=0,stage=1
+// Width, depth and top height are shared by rendering, navigation and collision.
+const districts=[
+ {route:'Twin rail lanes',roster:'thtdthd',elite:'hound',name:'Pit bull',color:0xff9c26,
+ platforms:[[-15,-8,4,14,3.05],[15,-8,4,14,3.05],[-15,8,4,14,5.65],[15,8,4,14,5.65],[0,15,22,4,5.65],[0,20,10,3,3.05]]},
+ {route:'Furnace ring',roster:'tdttdht',elite:'trooper',name:'Furnace guard',color:0xff3d19,
+ platforms:[[0,-11,13,4,3.05],[0,11,13,4,3.05],[10,0,4,18,5.65],[-10,0,4,18,5.65],[-18,0,4,10,3.05],[18,0,4,10,3.05]]},
+ {route:'Freezer aisles',roster:'smdtsmd',elite:'medic',name:'Cryo medic',color:0x67faff,
+ platforms:[[-18,-9,4,16,3.05],[-18,10,4,18,5.65],[-6,6,4,24,3.05],[6,-6,4,24,3.05],[18,-10,4,18,5.65],[18,9,4,16,3.05]]},
+ {route:'Split ravine',roster:'hthhsht',elite:'hound',name:'Ravager',color:0xffe6b5,
+ platforms:[[-12,-14,12,4,3.05],[-12,-6,4,9,5.65],[0,0,22,4,5.65],[12,6,4,9,5.65],[12,14,12,4,3.05],[0,8,6,4,3.05]]},
+ {route:'Skyline stairs',roster:'sdsmdst',elite:'sniper',name:'Phantom',color:0xf245ff,
+ platforms:[[-15,-12,8,6,3.05],[-6,-7,7,5,5.65],[3,-2,7,5,5.65],[12,3,7,5,5.65],[17,11,6,7,3.05],[-12,11,9,6,3.05],[-10,18,11,4,5.65]]},
+ {route:'Central interchange',roster:'ddmhtsd',elite:'drone',name:'Interceptor',color:0x56ffbe,
+ platforms:[[0,0,9,9,5.65],[-12,0,12,4,3.05],[12,0,12,4,3.05],[0,-9,4,7,3.05],[0,12,4,12,3.05],[-16,14,7,7,5.65],[16,-14,7,7,5.65]]}
+]
 const layouts=[
  [[-6,-6],[6,-6],[-6,6],[6,6],[0,2],[-10,0],[10,0],[-15,-12],[15,-12],[-15,12],[15,12],[0,15]],
  [[-16,0],[16,0],[-8,-11],[8,-11],[-8,11],[8,11],[-4,0],[4,0],[-15,14],[15,-14],[0,16]],
@@ -70,6 +86,7 @@ mods.push(['Triad','ARC-9 • Last burst round deals 75% more damage'],['Gyro mo
 mods.push(['Storm step','Dashing erases incoming shots within 5 m.'],
  ['Reclaimer','Every third kill in a chain restores 12 HP.'],
  ['Executioner','Deal 50% more direct damage to enemies below half health.'])
+mods.push(['Capacitor','Perfect reload clears bullets within 6 m.'],['Field medic','Dash restores 4 HP.'],['Airstrike','Double damage while airborne.'])
 const pairs=[[0,2],[1,0],[2,3],[3,1]]
 const kit=()=>pairs[build.rig],otherGun=()=>kit().find(n=>n!==gun)
 const rigs=[
@@ -145,12 +162,31 @@ function makeFace(n){
  return p
 }
 const faces=rigs.map((_,i)=>makeFace(i))
-function fresh(){return {layoutVersion:2,seed:1+Math.floor(rand()*2147483645),rig:0,mods:mods.map(()=>0),draft:true,shop:false,stock:[],coil:0,turret:0}}
+// Specialist classes use the original operators and their voice banks.
+const specialists=[
+ ['VANGUARD','Right through them.',[6,26],'','Erase nearby bullets on dash','+20 HP and armor','#f49549'],
+ ['SABOTEUR','Planned failure.',[11,13],'','Shock pulse every 3 seconds','Frost rounds slow targets','#54e5fc']]
+const rewardNames=['Starter arsenal','RIVET gun','Vanguard + Capacitor','TESLA gun','Saboteur + Field medic','Airstrike']
+let specialistPage=false,useRivet=false,useTesla=false
+function classInfo(id){return id<4?rigs[id]:specialists[id-4]}
+function operator(id){return id<4?id:id===4?0:2}
+function className(){return classInfo(build.role??build.rig)[0]}
+function gunName(n,preview=false){
+ return n===0&&(preview?useRivet:build.rivet)?'RIVET':n===2&&(preview?useTesla:build.tesla)?'TESLA':namesGun[n]
+}
+function classList(){return specialistPage?(rankLevel()>=5?[4,5]:[4]):[0,1,2,3]}
+function toggleKit(what){
+ if(what==='page'&&rankLevel()>=3){specialistPage=!specialistPage;cursor=0}
+ if(what==='rivet'&&rankLevel()>=2)useRivet=!useRivet
+ if(what==='tesla'&&rankLevel()>=4)useTesla=!useTesla
+ navButton=null;displayPanel()
+}
+function fresh(){return {layoutVersion:3,seed:1+Math.floor(rand()*2147483645),rig:0,mods:mods.map(()=>0),draft:true,shop:false,stock:[],coil:0,turret:0}}
 let build=fresh(),panel='',cursor=0,stickHeld=false,ring=0,beam=null
-const countMod=i=>build.mods[i]||0,maxhp=()=>(build.rig===1?135:100)+25*countMod(7)
+const countMod=i=>build.mods[i]||0,maxhp=()=>(build.role===4?120:build.rig===1?135:100)+25*countMod(7)
 function capacity(){mag.forEach((m,i)=>cap[i]=m+extra[i]*countMod(4))}
 const limits=[4,4,1,4,3,3,3,3,2,3,3,3,3,2,2,2,3,1]
-limits.push(...Array(11).fill(1))
+limits.push(...Array(14).fill(1))
 function stock(){
  let bag=mods.map((_,i)=>i).filter(i=>i<26&&(i<18||kit().includes(Math.floor((i-18)/2)))&&countMod(i)<limits[i]&&(i!==17||hp<maxhp()-34))
  let pool=bag.filter(i=>i>=18&&Math.floor((i-18)/2)===gun)
@@ -162,7 +198,9 @@ function stock(){
  build.stock=[attack??bag.pop(),...Array.from({length:2},()=>bag.splice(Math.floor(rand()*bag.length),1)[0])]
  build.stock=build.stock.filter(Number.isInteger)
  if(!build.stock.length)build.stock=[17]
- if(wave%4===0){
+ const drops=[29,30,31].filter((id,j)=>rankLevel()>=[3,5,6][j]&&!countMod(id))
+ if(drops.length&&wave%2===1)build.stock[min(2,build.stock.length)]=drops[Math.floor(rand()*drops.length)]
+ if(wave%2===0){
  const pool=[26,27,28].filter(id=>!countMod(id))
  if(pool.length)build.stock[min(2,build.stock.length)]=pool[Math.floor(rand()*pool.length)]
  }
@@ -191,43 +229,62 @@ function acceptUpgrade(dt,tap,b){
  $('confirmFill').style.width=min(100,100*holdTime/.45)+'%'
  if(holdTime>=.45){let chosen=holdIndex;cancelHold();choose(chosen,false)}
 }
-function showPanel(kind){navButton=null;if(kind==='buy')guardPad();
+function showPanel(kind){if(kind==='rig')specialistPage=false;navButton=null;if(kind==='buy')guardPad();
  panel=kind;cursor=0;playing=false;keys={};fire=aim=pfire=false;menu.style.display='none';document.exitPointerLock?.();$('shop').hidden=false;displayPanel()
 }
 function displayPanel(){
- let shop=panel==='buy',items=shop?build.stock:[0,1,2,3];$('shop').classList.toggle('classes',!shop)
+ let shop=panel==='buy',items=shop?build.stock:classList();$('shop').classList.toggle('specialists',!shop&&specialistPage);$('shop').classList.toggle('classes',!shop)
  $('phase').textContent=shop?'ROUND '+wave+' CLEAR    /    UPGRADE':'SCRAP RUSH   //   NEW RUN'
  $('bank').textContent=shop?'1 PICK':selectEndless?'ENDLESS':'12 ROUNDS'
  $('heading').textContent=shop?'CHOOSE ONE UPGRADE':'PICK YOUR CLASS'
- $('stats').textContent=shop?rigs[build.rig][0]+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
- $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=(shop?mods:rigs)[id]
- if(!shop){let a=rigs[id];return `<button style="--hot:${a[6]}" class="${cursor===j?'active':''}"><small>0${id+1} / ${a[1]}</small><img src="${faces[id].toDataURL()}" alt=""><strong>${name}</strong><b>${pairs[id].map(k=>namesGun[k]).join(' + ')}</b><span>${a[4]}</span><span>${a[5]}</span></button>`}
- return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=26?'  /  ★ LEGENDARY':id>=18?'  /  '+namesGun[Math.floor((id-18)/2)]:'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
+ $('stats').textContent=shop?className()+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
+ $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=shop?mods[id]:classInfo(id)
+ if(shop&&build.rivet&&id===18){name='Hot rivets';desc='RIVET • 75% more damage per bolt'}
+ if(shop&&build.rivet&&id===19)desc='RIVET • Half recoil and 25% faster cycling'
+ if(shop&&build.tesla)desc=desc.replace('WASP','TESLA')
+ if(!shop){let a=classInfo(id);return `<button style="--hot:${a[6]}" class="${cursor===j?'active':''}"><small>0${id+1} / ${a[1]}</small><img src="${faces[operator(id)].toDataURL()}" alt=""><strong>${name}</strong><b>${pairs[operator(id)].map(k=>gunName(k,true)).join(' + ')}</b><span>${a[4]}</span><span>${a[5]}</span></button>`}
+ return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=29?'  /  CAREER':id>=26?'  /  ★ LEGENDARY':id>=18?'  /  '+gunName(Math.floor((id-18)/2)):'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>choose(i,true))
  $('actions').innerHTML=shop?'':label('<button id=cancel>○ BACK</button>')
- if(!shop){$('cancel').onclick=cancelRig;Array.from($('cards').children).forEach(btn=>btn.onpointerenter=()=>{if(panel==='rig')highlight(btn)})}
+ if(!shop){
+ for(const [key,level,title] of [['page',3,specialistPage?'STANDARD':'SPECIALISTS'],['rivet',2,useRivet?'USE ARC-9':'USE RIVET'],['tesla',4,useTesla?'USE WASP':'USE TESLA']]){
+  if(rankLevel()<level)continue
+  const button=document.createElement('button')
+  button.textContent=label(({page:'△ ',rivet:'L1 ',tesla:'R1 '})[key])+title;button.onclick=()=>toggleKit(key);$('actions').appendChild(button)
+ }
+ $('cancel').onclick=cancelRig;Array.from($('cards').children).forEach(btn=>btn.onpointerenter=()=>{if(panel==='rig')highlight(btn)})}
  $('confirmTrack').hidden=!shop
  $('help').textContent=label(shop?'D-pad to browse   •   Hold ✕ for 0.45s or press Enter to start round '+(wave+1):'◀  ▶  Choose class     /     ✕ or Enter  Start run     /     ○ or Esc  Back')
  $('inventory').textContent=shop?mods.map((m,i)=>countMod(i)?m[0]+' ×'+countMod(i):'').filter(Boolean).join('   /   '):'Round 1 ammo including loaded rounds   /   ARC-9 60   •   Breach 12   •   Wasp 96   •   Lance 10';ammoPreview()
 }
 function ammoPreview(){
  if(panel!=='rig')return
- let totals=mag.map((m,i)=>m+supply(1,cursor)[i])
- $('inventory').textContent='ROUND 1   /   '+rigs[cursor][0]+'   /   TOTAL AMMO   •   '+pairs[cursor].map(i=>namesGun[i]+' '+totals[i]).join('   /   ')+'  —  Refills after all 3 waves.'
+ const id=classList()[cursor],base=operator(id)
+ let totals=mag.map((m,i)=>m+supply(1,base)[i])
+ $('inventory').textContent=classInfo(id)[0]+'   /   '+pairs[base].map(i=>gunName(i,true)+' '+totals[i]).join('   +   ')+
+ (useRivet&&pairs[base].includes(0)?'   •   Rivet punches through three targets':'')+
+ (useTesla&&pairs[base].includes(2)?'   •   Tesla jumps between targets':'')
+ const next=rewardNames[rankLevel()]
+ $('stats').textContent='RANK '+rankLevel()+(next?'    /    NEXT   '+next:'    /    ARSENAL COMPLETE')+'    •    Ammo refills after wave 3.'
+
 }
 function cancelRig(){selectEndless=false;panel='';$('shop').hidden=true;menu.style.display='flex';options()}
 function choose(i,mouse){
  if(panel==='rig'){
- build=fresh();build.endless=selectEndless;selectEndless=false;build.rig=i;for(let m of rigs[i][2])build.mods[m]++
- capacity();reset();gun=i;panel='';$('shop').hidden=true;paused=true;deploy(mouse);return
+ const role=classList()[i]
+ if(role===undefined)return
+ build=fresh();build.endless=selectEndless;selectEndless=false;build.role=role;build.rig=operator(role)
+ build.rivet=useRivet&&rankLevel()>=2;build.tesla=useTesla&&rankLevel()>=4
+ for(let m of classInfo(role)[2])build.mods[m]++
+ capacity();reset();gun=build.rig;panel='';$('shop').hidden=true;paused=true;deploy(mouse);return
  }
  if(panel!=='buy'||!build.shop||!Number.isInteger(build.stock[i]))return
  let n=build.stock[i];if(n!==17)build.mods[n]=countMod(n)+1
  if(n===7||n===17)hp=min(maxhp(),hp+(n===7?25:35))
  capacity();build.stock=[];note(600,.25,.08,'sine',950);advance(mouse)
 }
-function advance(mouse){build.layoutVersion=2;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse);if(wave%3===0){heard.clear();aside(5)}}
-function cycle(n){navButton=null;let size=panel==="rig"?4:build.stock.length;cursor=(cursor+n+size)%size;displayPanel()}
+function advance(mouse){build.layoutVersion=3;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse);if(wave%3===0){heard.clear();aside(5)}}
+function cycle(n){navButton=null;let size=panel==="rig"?classList().length:build.stock.length;cursor=(cursor+n+size)%size;displayPanel()}
 function nearest(front=true){
  let target=null,best=100
  for(let v of bots){let a=v.x-x,b=v.z-z,d=H(a,b),dot=(a*S(yaw)+b*C(yaw))/max(.01,d)
@@ -244,6 +301,7 @@ const evolutions=[
  ['NULL FIELD','Rail impacts erase hostile shots within 7 m.']]
 function evolved(n){return countMod(18+n*2)&&countMod(19+n*2)}
 function upgradeHint(id){
+ if(id>=29)return '<span>CAREER REWARD</span>'
  if(id>=26)return '<span style="color:#ffbf48">WALKER SALVAGE</span>'
  if(id<18)return ''
  let [title,effect]=evolutions[(id-18)>>1]
@@ -310,7 +368,7 @@ function harm(v,amount){
  career.kills++;career.classes|=1<<build.rig;career.combo=max(career.combo,combo)
  if(v.boss)career.bosses++
  award()
- if(v.boss)dispatchLine(5+bossTier())
+ if(v.boss)dispatchLine(bossArena()%2?5+bossTier():5)
  else if(combo===3||combo===5||combo===10)dispatchLine(combo===3?0:combo===5?1:2)
  if(combo===6)aside(6)
  if(v.kind==='medic')aside(13)
@@ -339,7 +397,7 @@ function loadGun(){
  action();if(!reload){burstLeft=0;span=reload=[1.46,1.84,1.24,2.03][gun]/(1+.2*countMod(5));charge[gun]=0;noise(.15,2100,.3);return}
  let progress=1-reload/span,center=sweet[gun]
  if(abs(progress-center)<=.078){
- refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);career.perfect++;award();aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
+ refill();reload=0;charge[gun]=[12,3,18,2][gun]+[6,2,9,1][gun]*countMod(15);if(countMod(29))shots=shots.filter(q=>H(q.x-x,q.z-z)>6);career.perfect++;award();aside(0);tag="PERFECT  /  2× DAMAGE";tagTime=1.2
  note(640,.32,.13,'sine',1200);pulse(1)
  }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";aside(10);noise(.32,900,.24)}
 }
@@ -370,9 +428,13 @@ const medals=[
  ['NIGHT OWL','Clear Endless round 12',()=>career.endless>=12]]
 function rankXP(){return career.kills*10+career.bosses*250+career.rounds*100+career.perfect*15}
 function rankLevel(){return 1+Math.floor(Math.sqrt(rankXP()/400))}
+let lastLevel=rankLevel()
 let unlocked=medals.map(m=>!!m[2]()),toastTimer
 function award(){
  let prize=[]
+ if(rankLevel()>lastLevel){
+  lastLevel=rankLevel();prize.push('RANK '+lastLevel+'   '+(rewardNames[lastLevel-1]||''))
+ }
  medals.forEach(([name,,test],i)=>{if(!unlocked[i]&&test()){unlocked[i]=true;prize.push(name)}})
  if(!prize.length)return
  clearTimeout(toastTimer)
@@ -383,7 +445,7 @@ function careerView(){
  ranks()
  $('boardTitle').textContent='CAREER   /   RANK '+rankLevel()
  $('boardHint').textContent=rankXP()+' / '+(400*rankLevel()**2)+' XP   •   '+career.kills+' KILLS   •   '+career.bosses+' BOSSES   •   BEST ENDLESS CLEAR '+career.endless
- $('rows').innerHTML='<div class="medals">'+medals.map(([name,hint,test])=>'<div class="'+(test()?'earned':'')+'"><strong>'+(test()?'★ ':'◇ ')+name+'</strong><br>'+hint+'</div>').join('')+'</div>'
+ $('rows').innerHTML='<div class="arsenal">'+rewardNames.map((n,i)=>'<span style="color:'+(rankLevel()>i?'#89f7d7':'#ccbca7')+'">'+(i+1)+' · '+n+'</span>').join('')+'</div><div class="medals">'+medals.map(([name,hint,test])=>'<div class="'+(test()?'earned':'')+'"><strong>'+(test()?'★ ':'◇ ')+name+'</strong><br>'+hint+'</div>').join('')+'</div>'
 }
 $('career').onclick=careerView
 $('infinite').onclick=()=>{selectEndless=true;showPanel('rig')}
@@ -738,7 +800,12 @@ function browse(tap,b,axis,dt){
  if(panel==='buy'){acceptUpgrade(dt,tap,b);return}
  if(tap(0)){selectButton(navButton);return}
  if(panel){
- if(panel==='rig'&&tap(1))cancelRig()
+ if(panel==='rig'){
+  if(tap(1))cancelRig()
+  else if(tap(3))toggleKit('page')
+  else if(tap(4))toggleKit('rivet')
+  else if(tap(5))toggleKit('tesla')
+ }
  
  return
  }
@@ -1364,7 +1431,7 @@ function taunt(kind){
  const clip=100+rig*20+k,duration=clips[clip]?.duration||2.5
  const call=chatter={id:22,reply:true,voice:muted?null:sample(clip,.92),clip}
  const el=$('comms')
- el.dataset.reply=rigs[rig][0];el.style.setProperty('--speaker',rigs[rig][6])
+ el.dataset.reply=className();el.style.setProperty('--speaker',rigs[rig][6])
  el.textContent=taunts[rig][k];el.hidden=false
  radioUntil=activeClock+duration+.12;barkAfter=activeClock+6+rand()*3
  setTimeout(()=>{if(chatter===call)silenceRadio()},duration*1000)
@@ -1427,7 +1494,7 @@ function dispatchLine(id){
   const index=replySample(rig,k),seconds=clips[index]?.duration||2.6
   call.reply=true;call.voice=muted?null:sample(index,1.12)
   const el=$('comms')
-  el.dataset.reply=rigs[rig][0];el.style.setProperty('--speaker',rigs[rig][6])
+  el.dataset.reply=className();el.style.setProperty('--speaker',rigs[rig][6])
   el.textContent=replies[rig][k]
   radioUntil=max(radioUntil,activeClock+seconds+.2)
   setTimeout(()=>{if(chatter===call)silenceRadio()},seconds*1000)
@@ -1442,8 +1509,36 @@ function deathCall(source){
  lastFatal=id
  return [19+id,[[0,fatalLines[id]],[4900,'']]]
 }
-const bossNames=['THE FOREMAN','BONE PRESS','THE DIRECTOR']
-function bossTier(){return max(0,Math.floor(wave/4)-1)%3}
+const districtBoss=['SCRAPJACK','THE FOREMAN','WHITEOUT','BONE PRESS','THE BROKER','THE DIRECTOR']
+const phaseNames=['RAM  /  SIDESTEP','CROSSFIRE  /  JUMP','FROST FAN  /  DODGE','AFTERSHOCK  /  JUMP','BLINK  /  TURN','SPIRAL  /  KEEP MOVING']
+function bossArena(){return Math.floor(max(0,wave-1)/2)%6}
+function bossTier(){return Math.floor(bossArena()/2)}
+function districtAttack(v,dt){
+ const id=bossArena()
+ if(id%2){if(id!==3)mortar(v,dt);if(id!==1)seismic(v,dt);bossPhase(v,dt);return}
+ v.special=(v.special??2.5)-dt
+ if(v.special<.85&&!v.mark){
+  v.mark=[x,z];note(360,.35,.06,'triangle',920)
+ }
+ if(v.special>0)return
+ const [a,b]=v.mark
+ v.mark=null;v.special=v.broken?3.4:4.8
+ if(id===0){
+  const len=max(1,H(a-v.x,b-v.z))
+  v.ram=[(a-v.x)/len,(b-v.z)/len,min(.85,len/21+.08)]
+ }else if(id===2){
+  const dir=Math.atan2(a-v.x,b-v.z)
+  for(let j=-4;j<=4;j++){
+   const angle=dir+j*.16,speed=v.broken?18:14
+   shots.push({x:v.x,z:v.z,y:1.22,a:S(angle)*speed,b:C(angle)*speed,h:0,source:'WHITEOUT',power:12})
+  }
+ }else{
+  sparks(v.x,2,v.z,18)
+  const theta=Math.atan2(v.x-a,v.z-b)+Math.PI*.63
+  v.x=a+12*S(theta);v.z=b+12*C(theta);placeEnemy(v,true)
+  sparks(v.x,2,v.z,18);v.cd=.78
+ }
+}
 // Broken-armor phase. A radial salvo, a second jump, or a rotating spiral.
 function bossPhase(v,dt){
  if(!v.broken)return
@@ -1585,10 +1680,17 @@ function sendWave(){
  let elevated=false,count=2+stage+min(12,Math.floor((wave-1)*.54))
  for(let i=0;i<count;i++){let a=i*6.283/count+.31*wave+stage*1.61,b=19.4*S(a),d=19.4*C(a)
  if(H(x-b,z-d)<7){b=-b;d=-d}
- let boss=stage===3&&i===0&&wave%4===0,k=i+(stage-1)*2,kind=boss?'walker':k%7===2?'hound':wave>=2&&k%7===3?'sniper':wave>=3&&k%8===5?'medic':k%3===1?'drone':'trooper',scout=kind==='medic'||kind==='drone'
+ let boss=stage===3&&i===0&&wave%2===0
+ const district=districts[arena],roster=district.roster
+ const code=roster[(i+stage*2+wave)%roster.length]
+ let kind=boss?'walker':i===1?district.elite:i===2?(arena===2||arena===4?'sniper':'trooper'):({s:'sniper',h:'hound',m:'medic',t:'trooper',d:'drone'})[code]
+ let scout=kind==='medic'||kind==='drone'
  let health=boss?34+wave*3:kind==='hound'?4+sector:kind==='medic'?6+sector:kind==='sniper'?9+sector*3:scout?4+sector:5+sector*2
+ if(boss&&arena%2===0)health=Math.ceil(health*.78)
+ const elite=!boss&&kind===district.elite
+ if(elite)health+=arena===1?4:1
  if(build.endless&&!boss)health+=Math.floor((wave-1)/12)*2
- bots.push({x:b,z:d,y:kind==="hound"?.8:1.35,r:a,boss,scout,kind,h:health,full:health,cd:1.3+i*.26,hurt:0});let v=bots[bots.length-1]
+ bots.push({x:b,z:d,y:kind==="hound"?.8:1.35,r:a,boss,scout,kind,elite,h:health,full:health,cd:1.3+i*.26,hurt:0});let v=bots[bots.length-1]
  if(v.scout&&nearPlatform(b,d,1.55))v.y=7.1
  if((kind==='sniper'||kind==='trooper'&&!elevated)&&perch(v))elevated=true;else placeEnemy(v,true)}}
 function reset(){heard.clear();asideReady=0;actions=[];barkAfter=activeClock=turnTime=turnLock=0;lastShotAt=-1;intensity=combat=0;points=0;particles=[];x=0;z=-12;yaw=pitch=wave=kills=cd=dash=reload=gun=red=hit=flash=delay=0;hp=maxhp();bots=[];spawn()}
@@ -1605,6 +1707,7 @@ cv.onmousedown=e=>{if(playing&&e.button===0)fire=true};onmouseup=()=>fire=aim=fa
 onkeydown=e=>{if(loss)return lossKey(e);if(!playing&&e.repeat&&e.code==='Enter'){e.preventDefault();return}if(pending){e.preventDefault();if(e.key==='Enter')submitName();else if(e.key==='Backspace')erase();else if(/^[A-Za-z0-9]$/.test(e.key))addLetter(e.key.toUpperCase());return}
  if(!board.hidden&&['Escape','KeyH'].includes(e.code)){e.preventDefault();ranks();return}
  if(!board.hidden){e.preventDefault();return}if(settings){if(e.code==='Escape')settingsView(false);return}if(panel){e.preventDefault();if(e.repeat)return
+ if(panel==='rig'&&['KeyT','KeyQ','KeyE'].includes(e.code)){toggleKit(({KeyT:'page',KeyQ:'rivet',KeyE:'tesla'})[e.code]);return}
  if(e.code==='ArrowLeft'||e.code==='KeyA')cycle(-1)
  if(e.code==='ArrowRight'||e.code==='KeyD')cycle(1)
  if(e.code==='Enter')choose(cursor,true)
@@ -1617,12 +1720,24 @@ function tower(a,b,p=0){return abs(a)>21.05-p&&abs(b)>21.05-p}
 function bodyRadius(v){return v.kind==="hound"?.74:v.boss?2.29:v.scout?1.53:1.4}
 // Walkable roofs and one-way catwalks. Deck heights are measured from the arena floor.
 
+function districtLayout(roll){
+ const flip=roll()<.5?1:-1
+ decks=districts[arena].platforms.map(([a,b,w,d,h])=>[flip*a,b,w-.3*roll(),d-.3*roll(),h])
+ function add(a,b){
+  if(abs(a)>20||abs(b)>20||H(a,b+17.8)<6||abs(a)<2.6&&b<3)return
+  if(decks.some(([u,v,w,d])=>abs(a-u)<w/2+1.94&&abs(b-v)<d/2+1.94))return
+  if(!cover.some(([u,v])=>H(a-u,b-v)<6.6))cover.push([a,b])
+ }
+ for(let [a,b] of layouts[arena])add(a*flip+roll()-.5,b+roll()-.5)
+ for(let i=0;i<800&&cover.length<11;i++)add(roll()*40-20,roll()*40-20)
+}
 function generateArena(){
  navRevision++
  cover.length=0
  if(!build.seed){cover.push(...layouts[arena]);routes();return}
  let state=(build.seed+wave*48271)%2147483646+1
  const roll=()=>{state=state*16807%2147483647;return state/2147483647}
+ if(build.layoutVersion===3){districtLayout(roll);return}
  routes(roll)
  if(build.layoutVersion===2){
  // Keep pairs of low launch decks and upper landings connected.
@@ -1811,8 +1926,12 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  if(countMod(12)&&build.turret<=0){let t=nearest(true);if(t){build.turret=1;beam={...t,life:.16};harm(t,2*countMod(12));note(920,.09,.04,'sine',220)}}
 
  const evoHits=new Set()
- if(!gun)burstLeft=burstLeft?burstLeft-1:min(2,ammo[0]-1)
+ const rivet=!gun&&build.rivet,tesla=gun===2&&build.tesla
+ if(!gun)burstLeft=rivet?0:burstLeft?burstLeft-1:min(2,ammo[0]-1)
  let damage=[!burstLeft&&countMod(18)?3.36:1.92,1,slideLeft&&countMod(22)?1.68:.84,11][gun]*(gun!==1&&countMod(2)?.7:1)*(charge[gun]>0?2:1)*(1+.18*countMod(0))*(build.rig===3&&(aim||zoom)?1.4:1)*(rand()<.10*countMod(3)?2:1);charge[gun]=max(0,charge[gun]-1);kick=[.32,1,.16,1.22][gun];cd=[burstLeft?.064:countMod(19)?.255:.34,.78,.045,1.32][gun]/(1+.16*countMod(1));flash=.085;ammo[gun]--;fired=gun+1;pulse([1,2,7,8][gun]);sample([0,1,3,4][gun],1,.05,.985+rand()*.03)
+ if(countMod(31)&&altitude>.5&&jumps)damage*=2
+ if(rivet){damage*=2.35;cd*=1.32;kick=.73;note(230,.16,.115,'square',53)}
+ if(tesla){damage*=1.34;cd*=2.1;kick=.1;note(1300,.085,.065,'triangle',310)}
  for(let i=0;i<(gun===1?12+3*countMod(2)+4*countMod(20):1+countMod(2));i++){
  let spread=throughScope()?.0007:[.005,countMod(21)&&(zoom||aim)?.121:.22,zoom||aim?.055:.123,.085][gun],pierced=new Set()
  let a=yaw+(rand()-.5)*spread,b=pitch+(rand()-.5)*spread
@@ -1821,6 +1940,14 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  let core=coreHit(v,a,b)
  if(core){announceHit('CORE HIT  /  2×');sparks(X,y,Z,9)}
  harm(v,(countMod(28)&&v.h<v.full*.5?1.5:1)*(core?2:1)*damage*(gun===2?clamp(1.8-j*(countMod(23)?.05:.075),.29,1.35):1));pierced.add(v)
+ if(tesla&&i===0){
+  const target=bots.filter(u=>u!==v&&H(u.x-X,u.y-y,u.z-Z)<6).sort((a,b)=>H(a.x-X,a.z-Z)-H(b.x-X,b.z-Z))[0]
+  if(target){
+   beam={x:target.x,y:target.y,z:target.z,life:.12,origin:[X,y,Z]}
+   sparks(target.x,target.y,target.z,7);harm(target,damage*.85)
+  }
+ }
+ if(rivet&&pierced.size<3)continue
  if(core)aside(8)
  if(evolved(gun)&&(!burstLeft||gun!==0)&&!evoHits.has(v)){
  evoHits.add(v);evolveHit(v,gun)
@@ -1862,7 +1989,19 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  stepGrenade(dt);walk+=H(x-ox,z-oz)*1.8;build.coil-=dt;build.turret-=dt;if(cd<=0&&!reload&&(fire||pfire||burstLeft))shoot()
  ring=max(0,ring-dt);if(beam&&(beam.life-=dt)<0)beam=null
  for(let v of bots){let oldX=v.x,oldZ=v.z;v.y=v.kind==="hound"?.8+(v.air||0):v.boss?1.65:v.scout?v.y:(v.base||0)+(v.kind==='sniper'?1.59:1.22);let climbing=v.scout&&fly(v,dt);v.hurt-=dt
- if(v.boss){if(bossTier()!==1)mortar(v,dt);if(bossTier()!==0)seismic(v,dt);bossPhase(v,dt)}
+ if(v.boss){
+ districtAttack(v,dt)
+ if(v.ram){
+  const r=v.ram,travel=21*min(dt,r[2])
+  r[2]-=dt
+  if(safeSpot(v,v.x+r[0]*travel,v.z+r[1]*travel)){v.x+=r[0]*travel;v.z+=r[1]*travel}else r[2]=0
+  if(H(x-v.x,z-v.z)<2.25&&altitude<2.5&&dash<=2.34){
+   hp-=max(6,22-countMod(6));lastDamage='SCRAPJACK';red=.42;pulse(3);r[2]=0
+  }
+  if(r[2]<=0){v.ram=null;v.stunned=.72;sparks(v.x,.4,v.z,15)}
+  continue
+ }
+}
  if(v.kind==='sniper'&&sniperBlink(v,dt))continue
  if(v.stunned>0){v.stunned-=dt;v.pace=0;continue}
  let A=x-v.x,B=z-v.z,D=max(.1,H(A,B)),f=clamp(D-(v.scout?3:v.boss?7:5),-3,v.scout?4.8:2.9),s=(v.r%2>1?1:-1)*(v.scout?3:1.8)+S(tm*2+v.r)
@@ -1878,7 +2017,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  s=(side>0?-1:1)*3.6;f=min(f,1.85)
  }
  }
- if(!hidden&&v.kind==='hound'){f=D>1.32?6.1:0;s=D>3?S(tm*5+v.r):0}
+ if(!hidden&&v.kind==='hound'){f=D>1.32?(v.elite&&arena===0?7.4:6.1):0;s=D>3?S(tm*5+v.r):0}
  if(!hidden&&v.kind==='sniper'){f=v.cd<.68?0:clamp(D-12,-2.7,1.4);s=v.cd<.9?0:1.1*S(tm+v.r)}
  if(v.kind==='medic'){
  v.heal=(v.heal||0)-dt;v.link=null
@@ -1889,7 +2028,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  if(!hidden&&v.kind==='drone'&&D>4&&v.cd<.62){f=7.7;s*=.35}
  if(!hidden&&v.boss&&v.h<22){s*=1.45;f+=1.3}
  for(let other of bots)if(other!==v&&!v.leap){let dx=v.x-other.x,dz=v.z-other.z,l=H(dx,dz);if(l<1.9&&l>.01){moveEnemy(v,v.x+dx/l*dt,v.z+dz/l*dt)}}
- v.ice=max(0,(v.ice||0)-dt);let step=dt*(v.scout?1.42:1)/(1+(v.ice?.65*countMod(13):0)),i=v.x+step*(A*f+B*s)/D,j=v.z+step*(B*f-A*s)/D
+ v.ice=max(0,(v.ice||0)-dt);let step=dt*(v.elite?1.24:1)*(v.scout?1.42:1)/(1+(v.ice?.65*countMod(13):0)),i=v.x+step*(A*f+B*s)/D,j=v.z+step*(B*f-A*s)/D
  if(v.kind==='hound')hunt(v,step,hidden,D)
  else if(v.base){
  let p=decks[v.deck],along=p[2]>p[3],half=(along?p[2]:p[3])/2-.79
@@ -1911,7 +2050,7 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  v.stall=travel<dt*.48?(v.stall||0)+dt:0
  v.cd-=dt*(v.kind==='hound'||hidden||v.kind==='sniper'&&v.cd<.72?1:1+.48*(1-v.pace))
  if(v.kind==='hound'){
- if(abs(altitude-(v.air||0))<1.08&&H(x-v.x,z-v.z)<1.85&&!hidden&&v.cd<=0){if(dash<2.34){if(hp>0)lastDamage='HOUND';hp-=max(4,(v.leap?17:13)-countMod(6));pulse(3);red=.35;indicator=.6;impactAngle=Math.atan2(-A,-B);sample(2)}v.cd=1.55}continue}
+ if(abs(altitude-(v.air||0))<1.08&&H(x-v.x,z-v.z)<1.85&&!hidden&&v.cd<=0){if(dash<2.34){if(hp>0)lastDamage='HOUND';hp-=max(4,(v.leap?17:13)+(v.elite&&arena===3?5:0)-countMod(6));pulse(3);red=.35;indicator=.6;impactAngle=Math.atan2(-A,-B);sample(2)}v.cd=1.55}continue}
  if(v.kind==='sniper'){
  if(hidden){v.cd=max(.65,v.cd);v.lock=null}
  else if(v.cd<.68&&(!v.lock||v.cd>.18)){
@@ -1924,8 +2063,8 @@ function update(dt){if(!muted&&ac?.state==="suspended"&&navigator.userActivation
  let angle=Math.atan2(A+clamp((x-ox)/dt||0,-6,6)*lead,B+clamp((z-oz)/dt||0,-6,6)*lead)
  let aimY=1.65+altitude,range=D
  if(v.lock){angle=Math.atan2(v.lock[0]-v.x,v.lock[1]-v.z);range=max(.8,H(v.lock[0]-v.x,v.lock[1]-v.z));aimY=v.lock[2]??aimY;v.lock=null}
- for(let offset of v.boss?(bossTier()===1?[-.09,.09]:bossTier()===2?[-.42,-.21,0,.21,.42]:v.h<22?[-.32,-.16,0,.16,.32]:[-.18,0,.18]):[0])shots.push({source:v.kind,power:v.boss?17:v.kind==="trooper"?14:0,heavy:v.kind==="sniper",x:v.x,z:v.z,y:v.y,a:S(angle+offset)*velocity,b:C(angle+offset)*velocity,h:(aimY-v.y)*velocity/range})
- if(v.kind==="sniper")v.cd=2.65-.12*sector;else if(!v.boss&&!v.scout&&wave>=3&&!v.burst){v.cd=.27;v.burst=true}
+ for(let offset of v.elite&&arena===1&&v.h<v.full*.5?[-.16,0,.16]:v.elite&&arena===5?[-.08,.08]:v.boss?(bossTier()===1?[-.09,.09]:bossTier()===2?[-.42,-.21,0,.21,.42]:v.h<22?[-.32,-.16,0,.16,.32]:[-.18,0,.18]):[0])shots.push({source:v.kind,power:v.boss?17:v.kind==="trooper"?14:0,heavy:v.kind==="sniper",x:v.x,z:v.z,y:v.y,a:S(angle+offset)*velocity,b:C(angle+offset)*velocity,h:(aimY-v.y)*velocity/range})
+ if(v.kind==="sniper")v.cd=v.elite?1.87:2.65-.12*sector;else if(!v.boss&&!v.scout&&wave>=3&&!v.burst){v.cd=.27;v.burst=true}
  else{v.burst=false;v.cd=v.boss?(v.h<22?.9:1.12):2.6-min(wave,20)*.078+rand()*.68}
  sample(0,min(.58,3/D),(-A*C(yaw)+B*S(yaw))/D,v.boss?.52:1.36)
  }}
@@ -2444,6 +2583,10 @@ for(let [a,b,w,d,h] of decks){
  }
  let sniper=v.kind==='sniper',medic=v.kind==='medic'
  if(!v.hurt||v.hurt<0){if(sniper)shell=0x411c55;if(medic)shell=0x8dcfb3;else if(v.scout)shell=0x8f2112}
+ if(v.elite&&!v.ice&&!(v.hurt>0)){
+  shell=districts[arena].color
+  part(0,v.scout?y+.41:v.kind==='hound'?1.21:2.29,0,.52,.08,.18,shell,1,8)
+ }
  if(sniper)eye=0xf65aff
  if(medic)eye=0x54ff96
 
@@ -2532,6 +2675,21 @@ for(let [a,b,w,d,h] of decks){
  if(v.boss){
  // Separate chassis share the core's aim point and the walker collision envelope.
  const tier=bossTier(),hot=[0xff9a14,0x54f3ff,0xff44c9][tier],dark=0x121822,alloy=0x687680
+ const districtID=bossArena()
+ if(districtID===0){
+  for(let side of [-1,1]){
+   part(side*.69,.58,.7,.75,.81,.54,0xf07821,0,8)
+   for(let i=0;i<4;i++)limb([side*(.38+i*.19),.77,.89],[side*(.38+i*.19),.12,1.18],.15,.16,0xe7ba62,8)
+  }
+  if(v.mark&&!depth)bone([X,1,Z],[v.mark[0],.15,v.mark[1]],.07,.07,0xff3212,1,1)
+ }else if(districtID===2){
+  for(let j=-4;j<=4;j++)limb([j*.18,1.55,-.4],[j*.34,2.86-.14*abs(j),-.71],.27,.32,j%2?0x7efffa:0x489fb5,8)
+ }else if(districtID===4){
+  for(let side of [-1,1])for(let j=0;j<5;j++){
+   const t=clock*1.8+j*1.257
+   part(side*1.22+.28*C(t),1.38+.58*S(t),.14,.18,.42,.18,0xffaf18,1,8)
+  }
+ }
  const pulse=.5+.5*S(clock*6),ready=clamp(1-(v.cd||0)*2,0,1)
  const loading=v.strike?S(clamp(v.strike.t/1.55,0,1)*Math.PI):0
  const slam=v.ripple?Math.exp(-abs(v.ripple.r)*.54):0
@@ -2777,7 +2935,8 @@ for(let [a,b,w,d,h] of decks){
  part(.18,1.481+bob,1.311,.143,.143,.277,metal,0,3)}
  }
  g.uniform1f(armor,0);if(ring>0)for(let i=0;i<40;i++)box(x+S(i*.157)*6*(1-ring/.45),.38,z+C(i*.157)*6*(1-ring/.45),.44,.14,.44,0x33eefa,0,1,1)
- if(beam)for(let j=1;j<30;j++)box(x+(beam.x-x)*j/30,2.3+(beam.y-2.3)*j/30,z+(beam.z-z)*j/30,.06,.06,.06,0xffdf58,0,1)
+ if(beam?.origin&&!depth)bone(beam.origin,[beam.x,beam.y,beam.z],.055,.055,0x5afaff,1,1)
+ else if(beam&&!beam.origin)for(let j=1;j<30;j++)box(x+(beam.x-x)*j/30,2.3+(beam.y-2.3)*j/30,z+(beam.z-z)*j/30,.06,.06,.06,0xffdf58,0,1)
  if(build.grenade){
  let q=build.grenade
  box(q.x,q.y,q.z,.22,.22,.4,0xffc124,Math.atan2(q.a,q.b),1,7)
@@ -2807,7 +2966,22 @@ for(let [a,b,w,d,h] of decks){
  box(offsetX+xx*C(r)+j*S(r)+.011*C(walk)*(scoped?0:1)-anim*.21,y+yy+.055*j*kick,breech+j*C(r)-xx*S(r)-kick*.125,w,b,d,col,r,l,mesh)
  if(anim)g.uniform1f(customLoc,0)}
  let black=0x101921,gray=0x556271,accent=charge[gun]?0xffc319:gun?0xff5e26:0x42e6ff
- if(!gun){
+ if((!gun&&build.rivet)||(gun===2&&build.tesla)){
+  const hot=gun?0x66faff:0xff7518
+  weapon(0,0,-.03,.235,.216,.69,black,4)
+  weapon(0,0,-.342,.176,.175,.12,gray,3)
+  for(let side of [-1,1]){
+   weapon(side*.118,.052,.11,.064,.135,.87,gun?0x326284:0xa65220,4)
+   for(let i=0;i<7;i++)weapon(side*.117,.074,-.23+i*.068,.085,.132,.032,i%2?gray:hot,gun?3:4,i%2?0:1)
+   weapon(side*.092,.159,-.165,.034,.079,.042,hot,4,1)
+  }
+  if(gun){
+   for(let side of [-1,1])weapon(side*.094,.093,.52,.066,.066,.44,hot,3,1)
+  }else{
+   weapon(0,.049,.46,.17,.17,.51,gray,3)
+   weapon(0,.127,-.035,.05,.05,.54,hot,4,1)
+  }
+ }else if(!gun){
  weapon(0,0,.04,.205,.21,.81,black,4)
  weapon(0,.024,-.211,.219,.176,.53,0x35554e,4)
  weapon(0,.087,-.265,.201,.054,.35,black,4)
@@ -2984,7 +3158,7 @@ for(let [a,b,w,d,h] of decks){
  if(indicator>0){c.save();c.translate(W/2,Y/2);c.rotate(impactAngle-yaw);c.beginPath();c.arc(0,0,Y*.17,-1.91,-1.23);c.lineWidth=6;c.strokeStyle='rgba(255,75,32,'+min(1,indicator*3)+')';c.stroke();c.restore()}
  if(chain>0&&combo>1){txt(combo+'× CHAIN',30,181,19,mint);rect(32,208,120*chain/3.35,3,mint)}
  if(evade>0||bonus>0){c.save();c.textAlign='center';txt(evade>0?'EVADE   +25 PTS':'KILL CHAIN   +50 PTS',W/2,65,21,mint);c.restore()}
- txt(rigs[build.rig][0],30,149,15,rigs[build.rig][6])
+ txt(className(),30,149,15,rigs[build.rig][6])
  txt(points+' PTS' ,30,125,18,mint)
  if(sent.startsWith('unavailable'))txt('Controller output unavailable',30,149,15,mint)
  if(bots.length){
@@ -2997,18 +3171,18 @@ for(let [a,b,w,d,h] of decks){
  c.imageSmoothingEnabled=false;c.drawImage(faces[build.rig],26,Y-88,73,62)
  txt('HEALTH',108,Y-63,12,'#edb581');txt(hp,107,Y-34,29,hp>30?mint:'tomato')
  for(let k=0;k<9;k++)rect(171+7*k,Y-56,5,21,k<hp/maxhp()*9?(hp>30?'#ed4a21':'#ffad27'):'#4c372f')
- rect(W-259,Y-80,234,55,'#160f0efa');txt(dry()?'EMERGENCY': 'MAG + RESERVE',W-242,Y-64,12,'#edb581');txt(dry()?label('R2  /  ARC BACKUP'):reload?'RELOADING':namesGun[gun]+'   '+ammo[gun]+' + '+reserve[gun],W-242,Y-35,21,mint)
+ rect(W-259,Y-80,234,55,'#160f0efa');txt(dry()?'EMERGENCY': 'MAG + RESERVE',W-242,Y-64,12,'#edb581');txt(dry()?label('R2  /  ARC BACKUP'):reload?'RELOADING':gunName(gun)+'   '+ammo[gun]+' + '+reserve[gun],W-242,Y-35,21,mint)
  if(evolved(gun))txt(evolutions[gun][0],W-251,Y-149,17,'#70faff')
  const walker=bots.find(v=>v.boss)
  if(walker){
  let p=walker.strike,w=min(320,W*.32)
  c.save();c.textAlign='center'
- txt(p?'MORTAR   /   '+p.t.toFixed(1)+'s   /   '+(H(x-p.x,z-p.z)<3.6?'MOVE!':'CLEAR'):walker.ripple&&walker.ripple.r<H(walker.ripple.x-x,walker.ripple.z-z)+1?'SHOCKWAVE  /  JUMP':walker.broken?['CROSSFIRE  /  JUMP','AFTERSHOCK  /  JUMP','SPIRAL  /  KEEP MOVING'][bossTier()]:bossNames[bossTier()],W/2,103,18,p?'#ffb32c':'#fff0d5')
+ txt(p?'MORTAR   /   '+p.t.toFixed(1)+'s   /   '+(H(x-p.x,z-p.z)<3.6?'MOVE!':'CLEAR'):walker.ripple&&walker.ripple.r<H(walker.ripple.x-x,walker.ripple.z-z)+1?'SHOCKWAVE  /  JUMP':walker.mark||walker.ram||walker.broken?phaseNames[bossArena()]:districtBoss[bossArena()],W/2,103,18,p?'#ffb32c':'#fff0d5')
  rect(W/2-w/2,112,w,6,'#351c18');rect(W/2-w/2,112,w*walker.h/walker.full,6,'#ff4723');c.restore()
  }
  if(combatTime>0){c.save();c.textAlign='center';txt(combatMsg,W/2,Y*.41,18,'#79ffff');c.restore()}
- txt(!ammo[gun]&&!reserve[gun]?(dry()?'AIM AT TARGET':'EMPTY   /   FIRE TO SWITCH'):['3-ROUND BURST','BUCKSHOT','CLOSE RANGE  /  +SPEED','EXPLOSIVE  /  PIERCE'][gun],W-251,Y-124,15,mint)
- rect(W-259,Y-114,234,32,'#35251ffc');txt(label('△ / L1   ')+namesGun[otherGun()]+'   '+(ammo[otherGun()]+reserve[otherGun()]),W-252,Y-93,14,mint)
+ txt(!ammo[gun]&&!reserve[gun]?(dry()?'AIM AT TARGET':'EMPTY   /   FIRE TO SWITCH'):[build.rivet?'PIERCE  /  3 TARGETS':'3-ROUND BURST','BUCKSHOT',build.tesla?'CHAIN  /  6 M':'CLOSE RANGE  /  +SPEED','EXPLOSIVE  /  PIERCE'][gun],W-251,Y-124,15,mint)
+ rect(W-259,Y-114,234,32,'#35251ffc');txt(label('△ / L1   ')+gunName(otherGun())+'   '+(ammo[otherGun()]+reserve[otherGun()]),W-252,Y-93,14,mint)
  if(altitude>0&&!jumps)txt(altitude>4?'HIGH CATWALK':'HIGH GROUND',28,Y-116,15,'#73eeff');if(jumps)txt(jumps===1?'AIR JUMP READY':'DOUBLE JUMP',28,Y-116,15,'#73eeff')
  txt(label('□')+' / G   GRENADE   '+(build.usedGL?'SPENT':'1 / ROUND'),28,Y-143,15,build.usedGL?'#c1ac9b':'#ffcb4e')
  txt(slideLeft?'SLIDING':tapLeft?'TAP AGAIN TO SLIDE':dash>0?'DASH   '+dash.toFixed(1):'DASH READY',28,Y-93,15,mint)
@@ -3019,8 +3193,9 @@ for(let [a,b,w,d,h] of decks){
  for(let v of bots){let A=v.x-x,B=v.z-z;rect((A*C(yaw)-B*S(yaw))*1.06-3,-(A*S(yaw)+B*C(yaw))*1.06-3,7,7,'tomato')}c.restore()
  c.save();c.translate(W/2,Y/2);if(hit>0)c.rotate(.785);if(!throughScope()||hit>0)for(let i=0;i<4;i++){c.rotate(Math.PI/2);rect(7,-1,10,2,hit>0?'tomato':'white')}
  c.textAlign='center'
+ if(notice>0&&bots.length&&!bots.some(v=>v.boss))txt(districts[arena].route.toUpperCase()+'    •    '+districts[arena].name.toUpperCase(),0,-Y*.22,16,'#ffd884')
  if(bots.length&&clockLeft>0&&clockLeft<=3)txt((stage===3?'BONUS ENDS  ':'NEXT WAVE  ')+Math.ceil(clockLeft),0,-Y*.29,31,'#ffb236')
- else if(notice>0||!bots.length)txt(!bots.length?(stage<3?'WAVE CLEAR   /   NEXT IN '+max(0,Math.ceil(3-delay)):'UPGRADE IN '+max(0,Math.ceil(3-delay))):maps[arena]+'   /   WAVE '+stage+(wave%4||stage<3?'':'   WALKER'),0,-Y*.28,30);c.restore()
+ else if((notice>0&&!bots.some(v=>v.boss))||!bots.length)txt(!bots.length?(stage<3?'WAVE CLEAR   /   NEXT IN '+max(0,Math.ceil(3-delay)):'UPGRADE IN '+max(0,Math.ceil(3-delay))):maps[arena]+'   /   WAVE '+stage+(wave%2||stage<3?'':'   '+districtBoss[arena]),0,-Y*.28,30);c.restore()
 }
 let prev=performance.now();audioStart()
 

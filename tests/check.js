@@ -1,4 +1,4 @@
-let which=Number(location.hash.slice(1))||0
+document.currentScript.textContent='';let which=Number(location.hash.slice(1))||0
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
@@ -85,7 +85,7 @@ for(let m=0;m<4;m++){
  swap(otherGun());check(gun===pairs[m][1],'secondary')
  for(let k=0;k<4;k++)if(!kit().includes(k)){swap(k);check(gun===pairs[m][1],'locked')}
  swap(otherGun());check(gun===m,'primary')
- for(let k=0;k<20;k++){stock();check(build.stock.every(i=>i<18||kit().includes(Math.floor((i-18)/2))),'mods')}
+ for(let k=0;k<20;k++){stock();check(build.stock.every(i=>i<18||(i>=29&&i<=31&&rankLevel()>=[3,5,6][i-29])||kit().includes(Math.floor((i-18)/2))),'mods')}
  {
  const id=18+m*2
  build.mods[id]=1
@@ -189,7 +189,7 @@ for(let k=1;k<=12;k++){
  for(let m=1;m<=3;m++){
  check(stage===m&&wave===k,'wave '+k+' '+m);arenas.add(arena);total++
  check(!blocked(x,z,.32)&&bots.every(v=>safeSpot(v,v.x,v.z)),'collision '+k+' '+m)
- check(bots.filter(v=>v.boss).length===(m===3&&k%4===0?1:0),'boss')
+ check(bots.filter(v=>v.boss).length===(m===3&&k%2===0?1:0),'boss')
  if(k===3&&m===2){reserve[2]=7;let geo=JSON.stringify([cover,decks]);storeState();playing=false;resumeRun(false);check(geo===JSON.stringify([cover,decks])&&reserve[2]===7&&stage===2&&wave===3,'restore')}
  if(k===12&&m===3)break
  bots=[];update(.02);delay=2.99;update(.02)
@@ -337,6 +337,24 @@ if(which===3){
  spawn();storeState();check(arena===0&&wave===13&&endlessSave.wave===13&&checkpoint===saved,'separate saves')
  build.mods=limits.slice();stock();check(build.stock.every(Number.isInteger),'upgrade fallback')
  for(let n of [16,20,24]){wave=n;shots=[];bossPhase({x:1,z:2,broken:true,phaseTimer:0},.01);check(shots.length===[14,0,3][bossTier()],'boss phase')}
+}
+if(which===3){
+ career.kills=0;career.rounds=career.perfect=career.bosses=0
+ useRivet=useTesla=false;showPanel('rig');toggleKit('page');toggleKit('rivet')
+ check(!specialistPage&&!useRivet,'rank locks')
+ career.kills=40;toggleKit('rivet');check(useRivet&&rankLevel()===2,'gun unlock')
+ career.kills=160;toggleKit('page');check(classList().length===1,'vanguard unlock')
+ choose(0,false);check(build.role===4&&maxhp()===120&&countMod(26),'vanguard perks')
+ shoot();check(!burstLeft&&gunName(0)==='RIVET','rivet fire')
+ career.kills=1000;showPanel('rig');toggleKit('page');toggleKit('tesla');choose(1,false)
+ check(build.role===5&&gunName(2)==='TESLA'&&countMod(13)&&countMod(11),'saboteur')
+ wave=1;stock();check(build.stock.some(i=>i>=29),'career upgrade')
+ for(let j=0;j<6;j++){
+  wave=2*j+1;bots=[];spawn();bots=[];stage=3;sendWave()
+  check(bossArena()===j&&bots[0].boss&&bots.some(v=>v.elite),'district encounter '+j)
+  let v=bots[0];v.special=.01;districtAttack(v,.02);draw()
+  check(g.getError()===0,'district render '+j)
+ }
 }
 function snap(){if(!loss)draw();check(g.getError()===0,'gl');document.title='PASS '+signatures.size;requestAnimationFrame(snap)}
 requestAnimationFrame(snap)

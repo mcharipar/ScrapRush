@@ -10,7 +10,32 @@ A single-player Windows arena shooter. Survive 12 rounds across six arenas, dodg
 
 Choose Campaign for 12 rounds or Endless for repeated tours of all six districts. Each mode has its own checkpoint. Starting over replaces the save for that mode when you pick a class. Older campaign saves load automatically. Both modes share the top ten scores.
 
-Open Career to see ten local achievements and your rank. Earn 10 XP per kill, an additional 250 per boss, 100 per completed round and 15 per perfect reload. Rank tracks your career without boosting combat stats. Career tracking starts with this version.
+Open Career to see ten local achievements and your rank. Earn 10 XP per kill, an additional 250 per boss, 100 per completed round and 15 per perfect reload. Rank unlocks optional classes, alternate weapons and new upgrades. You keep the original loadouts.
+
+### Rank rewards
+
+| Rank | XP | Unlock |
+| --- | ---: | --- |
+| 2 | 400 | Rivet replaces the ARC-9 with a heavy bolt that penetrates three targets. |
+| 3 | 1,600 | Vanguard gets armor and a projectile-clearing dash. Capacitor clears projectiles on perfect reloads. |
+| 4 | 3,600 | Tesla replaces the WASP with a gun that arcs to a second nearby target. |
+| 5 | 6,400 | Saboteur starts with shock pulses and frost rounds. Field Medic heals on dash. |
+| 6 | 10,000 | Airstrike doubles airborne shot damage. |
+
+On class selection, use T to switch between standard and specialist classes, Q to switch rifles and E to switch sidearms. Controller shortcuts are the north face button, left bumper and right bumper respectively. Alternates apply only to classes carrying the matching weapon and share that weapon’s upgrade slots. Vanguard and Saboteur use the original Gunner and Engineer portraits and voices. Career upgrades enter the draft after odd rounds.
+
+### Districts
+
+Each district lasts two rounds. Its boss arrives in wave three of the second round. Decks retain a district-specific route, with seeded mirroring, size variations and randomized cover. Existing checkpoints retain the saved geometry until the next round.
+
+| District | Route | Elite | Boss |
+| --- | --- | --- | --- |
+| Slag City | Twin rail lanes | Pit bull | Scrapjack telegraphs a charge. Sidestep to punish the recovery. |
+| Hellfire Works | Furnace ring | Furnace guard | The Foreman marks mortar strikes. |
+| Cold Storage | Parallel freezer aisles | Cryo medic | Whiteout fires a low fan of projectiles. Jump the volley. |
+| The Boneyard | Split ravine | Ravager | Bone Press sends out ground shockwaves. |
+| Vice Heights | Diagonal skyline stairs | Phantom | The Broker blinks to a flank before firing. |
+| Last Exit | Central interchange | Interceptor | The Director combines mortars and shockwaves. |
 
 Once their armor breaks, the Foreman fires radial salvos, Bone Press chains shockwaves and the Director launches a rotating spiral. Jump or move between the shots. In Endless, the boss cycle repeats every 12 rounds. When upgrades run out, a heal remains available.
 
