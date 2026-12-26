@@ -22,7 +22,15 @@ Open Career to see ten local achievements and your rank. Earn 10 XP per kill, an
 | 5 | 6,400 | Saboteur starts with shock pulses and frost rounds. Field Medic heals on dash. |
 | 6 | 10,000 | Airstrike doubles airborne shot damage. |
 
-On class selection, use T to switch between standard and specialist classes, Q to switch rifles and E to switch sidearms. Controller shortcuts are the north face button, left bumper and right bumper respectively. Alternates apply only to classes carrying the matching weapon and share that weapon’s upgrade slots. Vanguard and Saboteur use the original Gunner and Engineer portraits and voices. Career upgrades enter the draft after odd rounds.
+### Choosing a loadout
+
+1. Pick one of six classes. Locked classes show their required rank. The XP bar shows progress toward your next level.
+2. Choose a primary, then a secondary. Each class has three compatible weapon families. Cards show base damage, approximate rounds per minute before reloading and first-round ammo including the magazine. Rivet shares a slot with ARC-9. Tesla shares a slot with WASP. Choosing the other weapon in a shared slot replaces your primary.
+3. Review the loadout, then press confirm again to deploy. Back lets you change the secondary, remove the primary or return to class selection.
+
+Navigate with the D-pad or left stick and follow the displayed select and back buttons. Keyboard controls are arrows or WASD, Enter and Escape. Each run saves its own weapons. Vanguard and Saboteur have individual portraits, voices and dialogue histories. Career upgrades enter the draft after odd rounds.
+
+![Class selection at rank six](docs/classes.png)
 
 ### Districts
 
@@ -39,7 +47,7 @@ Each district lasts two rounds. Its boss arrives in wave three of the second rou
 
 Once their armor breaks, the Foreman fires radial salvos, Bone Press chains shockwaves and the Director launches a rotating spiral. Jump or move between the shots. In Endless, the boss cycle repeats every 12 rounds. When upgrades run out, a heal remains available.
 
-Each class also has 20 independent combat taunts. Recent lines are tracked by class across saves. The game contains strong language.
+Each of the six classes also has 20 independent combat taunts. Recent lines are tracked by class across saves. The game contains strong language.
 
 ## Black Box replay
 

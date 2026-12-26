@@ -119,6 +119,27 @@
 .arsenal{display:grid;grid-template-columns:repeat(3,1fr);gap:.5vh;padding:.7vh;background:#102130;margin-bottom:.7vh;font:bold min(1.25vw,1.9vh) Arial}
 #shop.classes.specialists #cards{display:flex;justify-content:center;gap:2vw}
 #shop.classes.specialists #cards button{width:min(34vw,410px)}
+#shop.setup{background:radial-gradient(ellipse at 80% 5%,#213847,#0c131d 70%);padding:4vh 5vw;overflow:auto}
+#shop.setup #heading{font:italic min(6.6vh,4.5vw) Impact,Arial;text-transform:uppercase;letter-spacing:.015em;margin:1.4vh 0}
+#shop.setup #stats{display:flex;gap:1.3vw;align-items:center;margin:0;font-size:min(1.3vw,2.25vh)}
+#shop.setup progress{accent-color:#69ead1;width:19vw;height:1.55vh}
+#shop.setup #cards{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5vh 1vw;margin:2.4vh 0;min-height:49vh;align-content:start}
+#shop.setup #cards button{display:flex;justify-content:center;align-items:flex-start;flex-direction:column;width:100%;height:23.5vh;min-height:0;padding:1.1vw;gap:1.1vh;border:2px solid #45576b;border-radius:4px;transform:none;text-align:left;box-sizing:border-box;color:#f5ebdd}
+#shop.setup #cards button[aria-disabled=true]{background:#141e28;color:#96a5b0}
+#shop.setup #cards button[aria-disabled=true] img{filter:grayscale(1);opacity:.6}
+#shop.setup #cards button[data-chosen=true]{background:#134139;--hot:#65ebc6}
+#shop.setup #cards button.active{border-color:#ffbe45;background:linear-gradient(115deg,#523823,#25212a);box-shadow:0 0 0 2px #ffb238}
+#shop.setup #cards strong{display:block;font-size:min(2.55vw,4.2vh);margin:.5vh 0}
+#shop.setup #cards span,#shop.setup #cards b{display:block;font-size:min(1.12vw,2.05vh);margin:.35vh 0;line-height:1.22}
+#shop.setup:not(.step1) #cards button{flex-direction:row;align-items:center;justify-content:flex-start;gap:1vw}
+#shop.setup #cards img{width:9vw;height:16vh;flex:none}
+#shop.setup.step2 #cards{display:flex;justify-content:center;align-items:center}
+#shop.setup.step2 #cards button{width:68vw;height:43vh;justify-content:center;gap:3vw}
+#shop.setup.step2 #cards img{width:22vw;height:30vh}
+#shop.setup.step2 #cards b{font-size:min(1.55vw,2.65vh);margin:2vh 0}
+#shop.setup.step2 #cards small{display:inline-block;background:#ffbc46;color:#14191c;padding:1vh 2vw}
+#shop.setup #inventory{color:#74ead7;font:700 min(1.4vw,2.45vh) monospace}
+#shop.setup #help{margin:1.4vh 0}
 </style>
 <canvas id=view></canvas><canvas id=ui></canvas><div id=comms hidden></div><div hidden id=prize></div><div id=menu><small>SR   /   NIGHT SHIFT     +     OPERATIONS</small><h1 id=title>SCRAP <b>RUSH</b></h1><p id=desc>Campaign  /  12 rounds across 6 arenas<br>Endless  /  Survive escalating rounds with a separate save<br>△ / L1 cycle weapons　 •　 R1 reload　 •　 L2 aim</p><div id=mission><button id=resume hidden>✕ CONTINUE</button> <button id=start>NEW RUN  ❯</button><button hidden id=home>SAVE &amp; TITLE</button><span id=modeLinks><button id=infinite>ENDLESS ∞</button><button hidden id=returnInfinite>RESUME ∞</button></span></div><div id=record></div><div id=mainlinks><button id=career>CAREER</button><button id=rank>○ HIGH SCORES</button><button id=prefs>SETTINGS + CONTROLS</button><button id=fullscreen>FULLSCREEN</button><button id=exitGame>EXIT GAME</button></div>
 <div id=preferences hidden><aside id=diagram></aside><button id=sound>□ AUDIO • ON</button><button id=fx>△ FEEDBACK • ON</button><button id=test>R1 TEST DAMAGE</button><button id=gyro>GYRO ON</button><button id=layout>LABELS • AUTO</button><button id=swapFace>SWAP A/B + X/Y • OFF</button><button id=turnStyle>TURN • SMOOTH</button><button id=quality>DETAIL • HIGH</button><button style="grid-column:1/-1" id=done>○ BACK</button>

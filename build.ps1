@@ -5,6 +5,7 @@ try {
     $utf8 = New-Object System.Text.UTF8Encoding($false)
     $effects = 'field2','field3','mix4','field5','field6','dispatch','call1','call2','call3','call4','call5','radio0','radio1','radio2','radio3','radio4','radio5','radio6','radio7','radio8','radio9','radio10','radio11','radio12','radio13','radio14','radio15','radio16','shift0','shift1','shift2','shift3','shift4','shift5','shift6','shift7','shift8','shift9','shift10','shift11','comms1','comms2','comms3','comms4','comms5','comms6','comms7','comms8','comms9','comms10','comms11','comms12','comms13','comms14','comms15','comms16','comms17','comms18','comms19','interns','reply0','reply1','reply2','reply3','reply4','reply5','reply6','reply7','reply8','reply9','reply10','reply11','reply12','reply13','reply14','reply15','reply16','reply17','reply18','reply19','reply20','reply21','reply22','reply23','reply24','reply25','reply26','reply27','reply28','reply29','reply30','reply31','reply32','reply33','reply34','reply35','reply36','reply37','reply38','reply39'
     $effects += 0..79 | ForEach-Object { 'bark'+$_ }
+    $effects += 0..59 | ForEach-Object { 'spec'+$_ }
     $clips = foreach ($file in $effects) {
         "'" + [Convert]::ToBase64String([IO.File]::ReadAllBytes("$PSScriptRoot\audio\$file.wav")) + "'"
     }

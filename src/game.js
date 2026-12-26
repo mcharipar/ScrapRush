@@ -88,7 +88,7 @@ mods.push(['Storm step','Dashing erases incoming shots within 5 m.'],
  ['Executioner','Deal 50% more direct damage to enemies below half health.'])
 mods.push(['Capacitor','Perfect reload clears bullets within 6 m.'],['Field medic','Dash restores 4 HP.'],['Airstrike','Double damage while airborne.'])
 const pairs=[[0,2],[1,0],[2,3],[3,1]]
-const kit=()=>pairs[build.rig],otherGun=()=>kit().find(n=>n!==gun)
+const kit=()=>build.slots||pairs[build.rig],otherGun=()=>kit().find(n=>n!==gun)
 const rigs=[
  ['GUNNER','Overtime again.',[1],'ARC-9  /  Burst rifle','16% faster fire rate','35% more reserve ammo','#6fe1c9'],
  ['BREACHER','Knock first? Nah.',[14],'BREACH  /  Shotgun','35 extra health (135 total)','Kills blast nearby enemies','#ff763e'],
@@ -162,25 +162,67 @@ function makeFace(n){
  return p
 }
 const faces=rigs.map((_,i)=>makeFace(i))
-// Specialist classes use the original operators and their voice banks.
+// Draw at native portrait resolution. The four launch portraits stay untouched.
+function specialistFace(sab){
+ const cv=document.createElement('canvas');cv.width=72;cv.height=60
+ const c=cv.getContext('2d'),ink='#120e20',steel='#374458',lit='#94abb7',hot=sab?'#62ffeb':'#ffb13c'
+ function r(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ function oval(x,y,w,h,col){for(let a=-h;a<=h;a++){let n=Math.round(w*Math.sqrt(1-a*a/(h*h)));r(x-n,y+a,n*2+1,1,col)}}
+ function stripe(x,y,w,h,col){for(let i=0;i<h;i++)r(x+(i>>1),y+i,w,1,col)}
+ const skin=sab?'#d78b69':'#824435',light=sab?'#ffc596':'#bf7651'
+ oval(36,60,33,17,ink);oval(36,58,30,12,steel)
+ r(28,36,16,16,ink);r(30,38,11,11,skin)
+ for(let x of [6,49]){
+  oval(x+8,58,11,13,ink);oval(x+8,58,9,10,sab?'#11655f':'#9e4321')
+  r(x+3,48,11,2,hot);r(x+1,51,14,2,sab?'#2ab5a7':'#e36e24')
+  stripe(x+1,54,4,6,ink);stripe(x+8,54,4,6,ink)
+ }
+ oval(36,26,17,21,ink);oval(36,27,14,17,skin);oval(33,25,10,15,light)
+ r(24,25,23,4,skin);r(30,28,4,5,light);r(32,33,6,2,'#58272c')
+ if(!sab){
+  // Orange breaching helmet, single optical shield, square beard and radio.
+  oval(36,19,19,16,ink);oval(36,18,17,13,'#9b3920');oval(33,16,13,10,'#dc6924')
+  r(31,5,7,12,ink);r(32,5,2,11,'#f5c67d');r(37,6,2,10,'#733729')
+  r(17,16,38,6,ink);r(18,16,34,3,'#ed852c');r(20,16,18,1,'#ffdf94')
+  r(20,22,31,8,ink);r(22,23,26,4,'#8a3718');r(22,24,25,2,hot);r(24,24,9,1,'#fffdd5')
+  r(20,30,5,9,ink);r(45,29,6,11,ink);r(24,36,22,9,ink);r(28,42,14,5,ink)
+  r(27,37,12,2,skin);r(29,37,7,1,'#f5c592');r(31,41,6,4,steel)
+  r(22,20,25,1,'#6b2816');r(23,27,24,1,'#903423')
+  r(34,30,3,3,'#e09561');r(26,32,3,1,skin);r(40,32,4,2,'#522434')
+  for(let k=0;k<5;k++){r(25+k*4,40+k%2,2,2,'#302438');r(24+k*5,17,2,1,light)}
+  r(24,9,5,1,'#ffcd76');r(22,11,4,1,'#ffcd76');r(43,11,4,3,'#b34118')
+  r(52,9,2,18,ink);r(50,21,6,13,ink);r(51,23,4,7,steel);r(52,24,2,3,hot)
+  for(let x of [15,44]){r(x,40,13,18,ink);r(x+2,42,9,13,steel);r(x+3,43,6,2,lit);r(x+4,48,4,5,hot)}
+ }else{
+  // Asymmetric turquoise crest, fuse pins, cheek paint and a detonator collar.
+  for(let k=0;k<3;k++){oval(51+k*4,14+k*9,7-k,8,ink);r(50+k*4,13+k*9,5,3,'#167f88')}
+  oval(36,15,17,13,ink)
+  for(let k=0;k<7;k++){let x=15+k*4,y=9-Math.floor(k/2)
+   stripe(x,y,9,15,ink);stripe(x+1,y+1,6,13,'#107781');stripe(x+2,y+1,3,9,hot)}
+  r(24,22,19,5,light);r(24,25,7,2,ink);r(36,24,8,2,ink)
+  for(let x of [25,37]){r(x,28,6,2,ink);r(x+1,28,3,1,'#fffbe3');r(x+3,28,1,2,'#11948d')}
+  stripe(40,31,2,5,'#105866');stripe(43,31,2,5,'#105866')
+  r(28,36,12,3,ink);r(30,36,8,2,'#fff4cd');r(38,35,3,2,ink)
+  r(22,23,4,2,skin);r(27,22,9,1,'#ffe0a5');r(29,32,3,1,'#fff0bc')
+  r(25,31,3,2,'#be5844');r(31,40,7,1,'#b75744');r(37,37,2,1,'#fbbe56')
+  r(24,35,2,4,'#773446');r(41,36,3,3,'#943d42')
+  for(let k=0;k<6;k++){r(21+k*4,18-(k>>1),2,3,'#094253');r(18+k*4,11-(k>>1),2,1,'#cbfff3')}
+  r(47,18,6,17,ink);r(48,20,4,11,steel);r(49,22,2,6,hot)
+  r(49,34,2,6,'#ffc331');r(20,44,8,13,ink);r(22,45,4,10,'#df4540')
+  for(let x=30;x<49;x+=6){r(x,49,5,11,ink);r(x+1,50,3,7,'#cb4238');r(x+1,51,3,2,hot)}
+ }
+ return cv
+}
+faces.push(specialistFace(false),specialistFace(true))
 const specialists=[
- ['VANGUARD','Right through them.',[6,26],'','Erase nearby bullets on dash','+20 HP and armor','#f49549'],
- ['SABOTEUR','Planned failure.',[11,13],'','Shock pulse every 3 seconds','Frost rounds slow targets','#54e5fc']]
+ ['VANGUARD','Single file, please.',[6,26],'','Dash clears bullets within 5 m','120 HP and damage reduction','#ffa54e'],
+ ['SABOTEUR','I love a short fuse.',[11,13],'','Shock pulse every 3 seconds','Frost rounds slow targets','#54f5dc']]
 const rewardNames=['Starter arsenal','RIVET gun','Vanguard + Capacitor','TESLA gun','Saboteur + Field medic','Airstrike']
-let specialistPage=false,useRivet=false,useTesla=false
 function classInfo(id){return id<4?rigs[id]:specialists[id-4]}
 function operator(id){return id<4?id:id===4?0:2}
-function className(){return classInfo(build.role??build.rig)[0]}
-function gunName(n,preview=false){
- return n===0&&(preview?useRivet:build.rivet)?'RIVET':n===2&&(preview?useTesla:build.tesla)?'TESLA':namesGun[n]
-}
-function classList(){return specialistPage?(rankLevel()>=5?[4,5]:[4]):[0,1,2,3]}
-function toggleKit(what){
- if(what==='page'&&rankLevel()>=3){specialistPage=!specialistPage;cursor=0}
- if(what==='rivet'&&rankLevel()>=2)useRivet=!useRivet
- if(what==='tesla'&&rankLevel()>=4)useTesla=!useTesla
- navButton=null;displayPanel()
-}
+function roleId(){return build.role??build.rig}
+function className(){return classInfo(roleId())[0]}
+function gunName(n){return n===0&&build.rivet?'RIVET':n===2&&build.tesla?'TESLA':namesGun[n]}
 function fresh(){return {layoutVersion:3,seed:1+Math.floor(rand()*2147483645),rig:0,mods:mods.map(()=>0),draft:true,shop:false,stock:[],coil:0,turret:0}}
 let build=fresh(),panel='',cursor=0,stickHeld=false,ring=0,beam=null
 const countMod=i=>build.mods[i]||0,maxhp=()=>(build.role===4?120:build.rig===1?135:100)+25*countMod(7)
@@ -229,62 +271,133 @@ function acceptUpgrade(dt,tap,b){
  $('confirmFill').style.width=min(100,100*holdTime/.45)+'%'
  if(holdTime>=.45){let chosen=holdIndex;cancelHold();choose(chosen,false)}
 }
-function showPanel(kind){if(kind==='rig')specialistPage=false;navButton=null;if(kind==='buy')guardPad();
+function showPanel(kind){if(kind==='rig'){setupStep=0;picks=[];rolePick=0;}navButton=null;if(kind==='buy')guardPad();
  panel=kind;cursor=0;playing=false;keys={};fire=aim=pfire=false;menu.style.display='none';document.exitPointerLock?.();$('shop').hidden=false;displayPanel()
 }
 function displayPanel(){
- let shop=panel==='buy',items=shop?build.stock:classList();$('shop').classList.toggle('specialists',!shop&&specialistPage);$('shop').classList.toggle('classes',!shop)
- $('phase').textContent=shop?'ROUND '+wave+' CLEAR    /    UPGRADE':'SCRAP RUSH   //   NEW RUN'
- $('bank').textContent=shop?'1 PICK':selectEndless?'ENDLESS':'12 ROUNDS'
- $('heading').textContent=shop?'CHOOSE ONE UPGRADE':'PICK YOUR CLASS'
- $('stats').textContent=shop?className()+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance':'Two weapons per class. Both perks apply to your pair. Ammo must last all three waves.'
- $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=shop?mods[id]:classInfo(id)
- if(shop&&build.rivet&&id===18){name='Hot rivets';desc='RIVET • 75% more damage per bolt'}
- if(shop&&build.rivet&&id===19)desc='RIVET • Half recoil and 25% faster cycling'
- if(shop&&build.tesla)desc=desc.replace('WASP','TESLA')
- if(!shop){let a=classInfo(id);return `<button style="--hot:${a[6]}" class="${cursor===j?'active':''}"><small>0${id+1} / ${a[1]}</small><img src="${faces[operator(id)].toDataURL()}" alt=""><strong>${name}</strong><b>${pairs[operator(id)].map(k=>gunName(k,true)).join(' + ')}</b><span>${a[4]}</span><span>${a[5]}</span></button>`}
- return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=29?'  /  CAREER':id>=26?'  /  ★ LEGENDARY':id>=18?'  /  '+gunName(Math.floor((id-18)/2)):'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(shop?(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id]):'SELECT RIG')+'</b></button>'}).join('')
+ if(panel==='rig')return setupScreen()
+ const items=build.stock
+ $('shop').className=''
+ $('phase').textContent='ROUND '+wave+' CLEAR    /    UPGRADE'
+ $('bank').textContent='1 PICK'
+ $('heading').textContent='CHOOSE ONE UPGRADE'
+ $('stats').textContent=className()+'    •    '+hp+' / '+maxhp()+' HP   •   '+Math.round(100+18*countMod(0))+'% damage   •   '+(100+16*countMod(1))+'% fire rate   •   '+min(100,10*countMod(3))+'% critical chance'
+ $('cards').innerHTML=items.map((id,j)=>{let [name,desc]=mods[id]
+ if(build.rivet&&id===18){name='Hot rivets';desc='RIVET • 75% more damage per bolt'}
+ if(build.rivet&&id===19)desc='RIVET • Half recoil and 25% faster cycling'
+ if(build.tesla)desc=desc.replace('WASP','TESLA')
+ return '<button class="'+(cursor===j?'active':'')+'"><small>0'+(j+1)+(id>=29?'  /  CAREER':id>=26?'  /  ★ LEGENDARY':id>=18?'  /  '+gunName(Math.floor((id-18)/2)):'')+'</small><strong>'+name+'</strong><span>'+desc+'</span>'+upgradeHint(id)+'<b>'+(id===17?'INSTANT HEAL':'LEVEL '+(countMod(id)+1)+' / '+limits[id])+'</b></button>'}).join('')
  Array.from($('cards').children).forEach((btn,i)=>btn.onclick=()=>choose(i,true))
- $('actions').innerHTML=shop?'':label('<button id=cancel>○ BACK</button>')
- if(!shop){
- for(const [key,level,title] of [['page',3,specialistPage?'STANDARD':'SPECIALISTS'],['rivet',2,useRivet?'USE ARC-9':'USE RIVET'],['tesla',4,useTesla?'USE WASP':'USE TESLA']]){
-  if(rankLevel()<level)continue
-  const button=document.createElement('button')
-  button.textContent=label(({page:'△ ',rivet:'L1 ',tesla:'R1 '})[key])+title;button.onclick=()=>toggleKit(key);$('actions').appendChild(button)
- }
- $('cancel').onclick=cancelRig;Array.from($('cards').children).forEach(btn=>btn.onpointerenter=()=>{if(panel==='rig')highlight(btn)})}
- $('confirmTrack').hidden=!shop
- $('help').textContent=label(shop?'D-pad to browse   •   Hold ✕ for 0.45s or press Enter to start round '+(wave+1):'◀  ▶  Choose class     /     ✕ or Enter  Start run     /     ○ or Esc  Back')
- $('inventory').textContent=shop?mods.map((m,i)=>countMod(i)?m[0]+' ×'+countMod(i):'').filter(Boolean).join('   /   '):'Round 1 ammo including loaded rounds   /   ARC-9 60   •   Breach 12   •   Wasp 96   •   Lance 10';ammoPreview()
+ $('actions').innerHTML=''
+ $('confirmTrack').hidden=false
+ $('help').textContent=label('D-pad to browse   •   Hold ✕ for 0.45s or press Enter to start round '+(wave+1))
+ $('inventory').textContent=mods.map((m,i)=>countMod(i)?m[0]+' ×'+countMod(i):'').filter(Boolean).join('   /   ')
 }
-function ammoPreview(){
- if(panel!=='rig')return
- const id=classList()[cursor],base=operator(id)
- let totals=mag.map((m,i)=>m+supply(1,base)[i])
- $('inventory').textContent=classInfo(id)[0]+'   /   '+pairs[base].map(i=>gunName(i,true)+' '+totals[i]).join('   +   ')+
- (useRivet&&pairs[base].includes(0)?'   •   Rivet punches through three targets':'')+
- (useTesla&&pairs[base].includes(2)?'   •   Tesla jumps between targets':'')
- const next=rewardNames[rankLevel()]
- $('stats').textContent='RANK '+rankLevel()+(next?'    /    NEXT   '+next:'    /    ARSENAL COMPLETE')+'    •    Ammo refills after wave 3.'
-
+const requiredRank=[1,1,1,1,3,5]
+const armory=[
+ ['ARC-9',0,1,'1.92 × 3','385','Three-round burst'],
+ ['BREACH',1,1,'1 × 12','77','Close-range spread'],
+ ['WASP',2,1,'0.84','1333','Automatic • close range'],
+ ['LANCE',3,1,'11','45','Piercing blast • 5× scope'],
+ ['RIVET',0,2,'4.51','134','Pierces three targets'],
+ ['TESLA',2,4,'1.13','635','Arcs to a second target']]
+const allowed=[[0,2,1],[1,0,3],[2,3,0],[3,1,2],[0,1,3],[2,1,0]]
+let setupStep=0,rolePick=0,picks=[]
+function loadoutOptions(){
+ if(!setupStep)return [0,1,2,3,4,5]
+ if(setupStep===2)return [0]
+ return allowed[rolePick].flatMap(slot=>armory.flatMap((g,i)=>g[1]===slot?[i]:[]))
+}
+function ammoTotal(i){
+ const slot=armory[i][1]
+ return mag[slot]+supply(1,rolePick,[slot])[slot]
+}
+function setupFocus(i){
+ cursor=i
+ const buttons=Array.from($('cards').children)
+ buttons.forEach((b,j)=>b.classList.toggle('active',j===i))
+ const id=loadoutOptions()[i]
+ let hint=''
+ if(!setupStep)hint=rankLevel()<requiredRank[id]?'Unlock at rank '+requiredRank[id]:classInfo(id)[1]
+ else if(setupStep===1){
+  const g=armory[id]
+  hint=g[2]>rankLevel()?'Unlock at rank '+g[2]:picks.includes(id)?'Select again to remove':picks.length&&armory[picks[0]][1]===g[1]?'Replaces '+armory[picks[0]][0]+' in the same slot':g[5]
+ }else hint='Ammo refills after all three waves.'
+ $('inventory').textContent=hint
+}
+function setupScreen(){
+ const step=setupStep,level=rankLevel(),next=rewardNames[level],who=classInfo(rolePick)
+ $('shop').className='setup step'+step
+ $('phase').textContent=['01   CLASS','02   WEAPONS','03   CONFIRM'].map((s,i)=>i===step?'[ '+s+' ]':s).join('    /    ')
+ $('bank').textContent=selectEndless?'ENDLESS':'CAMPAIGN   /   12 ROUNDS'
+ $('heading').textContent=['Choose your class','Pick two weapons','Review loadout'][step]
+ const xp=rankXP(),floor=400*(level-1)**2,goal=400*level**2
+ $('stats').innerHTML='<strong>RANK '+level+'</strong><progress max="'+(goal-floor)+'" value="'+(xp-floor)+'"></progress>'+xp+' / '+goal+' XP    •    '+(next?'Rank '+(level+1)+' unlocks '+next:'All gear unlocked')
+ const ids=loadoutOptions()
+ $('cards').innerHTML=ids.map((id,i)=>{
+  if(!step){
+   const a=classInfo(id),locked=level<requiredRank[id]
+   return '<button style="--hot:'+a[6]+'" aria-disabled="'+locked+'"><img alt="" src="'+faces[id].toDataURL()+'"><div><small>'+(locked?'LOCKED • RANK '+requiredRank[id]:'AVAILABLE')+'</small><strong>'+a[0]+'</strong><span>'+a[4]+'</span><span>'+a[5]+'</span></div></button>'
+  }
+  if(step===1){
+   const [name,slot,need,dmg,rpm,desc]=armory[id]
+   return '<button aria-disabled="'+(level<need)+'" data-chosen="'+picks.includes(id)+'"><small>'+(level<need?'LOCKED • RANK '+need:picks.includes(id)?'✓ PRIMARY':picks.length&&armory[picks[0]][1]===slot?'REPLACE PRIMARY':picks.length?'ADD SECONDARY':'AVAILABLE')+'</small><strong>'+name+'</strong><span>'+desc+'</span><b>'+dmg+' DMG   /   '+Math.round(rpm*(rolePick===0?1.16:1))+' RPM   /   '+ammoTotal(id)+' AMMO</b></button>'
+  }
+  return '<button style="--hot:'+who[6]+'"><img alt="" src="'+faces[rolePick].toDataURL()+'"><div><strong>'+who[0]+'</strong><span>'+who[4]+' • '+who[5]+'</span>'+picks.map((n,j)=>'<b>'+(j?'SECONDARY':'PRIMARY')+'   /   '+armory[n][0]+'   •   '+ammoTotal(n)+' rounds</b>').join('')+'<small>'+label('✕  DEPLOY')+'</small></div></button>'
+ }).join('')
+ Array.from($('cards').children).forEach((b,i)=>{b.onclick=()=>choose(i,true);b.onpointermove=()=>setupFocus(i)})
+ $('confirmTrack').hidden=true
+ $('actions').innerHTML='<button id="cancel">'+label('○ BACK')+'</button>'
+ $('cancel').onclick=setupBack
+ $('help').textContent=label('D-pad / stick    •    ✕ or Enter  '+(step===2?'Deploy':'Select')+'    •    ○ or Esc  Back')
+ if(step===1)$('heading').textContent=who[0]+'  /  '+(picks.length?armory[picks[0]][0]+' + ?':'Pick two weapons')
+ setupFocus(cursor)
+}
+function setupBack(){
+ if(setupStep===0){cancelRig();return}
+ if(setupStep===2){setupStep=1;cursor=loadoutOptions().indexOf(picks.pop())}
+ else if(picks.length){cursor=loadoutOptions().indexOf(picks.pop())}
+ else{setupStep=0;cursor=rolePick}
+ setupScreen()
+}
+function setupMove(dx,dy){
+ const n=loadoutOptions().length
+ let i=(cursor+dx+n)%n
+ if(dy)i=cursor>=3?cursor-3:cursor+3<n?cursor+3:n-1
+ setupFocus(i)
+}
+function setupSelect(i,mouse){
+ const id=loadoutOptions()[i]
+ if(id===undefined)return
+ if(!setupStep){
+  if(rankLevel()<requiredRank[id])return setupFocus(i)
+  rolePick=id;setupStep=1;cursor=0;picks=[];setupScreen();return
+ }
+ if(setupStep===1){
+  if(rankLevel()<armory[id][2])return setupFocus(i)
+  if(picks.includes(id))picks=[]
+  else if(picks.length&&armory[picks[0]][1]===armory[id][1])picks=[id]
+  else picks.push(id)
+  if(picks.length===2){setupStep=2;cursor=0;guardPad()}
+  else cursor=picks.length?loadoutOptions().findIndex(k=>armory[k][1]!==armory[id][1]):i
+  setupScreen();return
+ }
+ if(picks.length!==2)return
+ build=fresh();build.endless=selectEndless;selectEndless=false;build.role=rolePick;build.rig=operator(rolePick)
+ build.slots=picks.map(n=>armory[n][1]);build.rivet=picks.includes(4);build.tesla=picks.includes(5)
+ for(const m of classInfo(rolePick)[2])build.mods[m]++
+ capacity();reset();gun=kit()[0];build.start.gun=gun;panel='';$('shop').hidden=true;paused=true;deploy(mouse)
 }
 function cancelRig(){selectEndless=false;panel='';$('shop').hidden=true;menu.style.display='flex';options()}
 function choose(i,mouse){
- if(panel==='rig'){
- const role=classList()[i]
- if(role===undefined)return
- build=fresh();build.endless=selectEndless;selectEndless=false;build.role=role;build.rig=operator(role)
- build.rivet=useRivet&&rankLevel()>=2;build.tesla=useTesla&&rankLevel()>=4
- for(let m of classInfo(role)[2])build.mods[m]++
- capacity();reset();gun=build.rig;panel='';$('shop').hidden=true;paused=true;deploy(mouse);return
- }
+ if(panel==='rig')return setupSelect(i,mouse)
  if(panel!=='buy'||!build.shop||!Number.isInteger(build.stock[i]))return
  let n=build.stock[i];if(n!==17)build.mods[n]=countMod(n)+1
  if(n===7||n===17)hp=min(maxhp(),hp+(n===7?25:35))
  capacity();build.stock=[];note(600,.25,.08,'sine',950);advance(mouse)
 }
 function advance(mouse){build.layoutVersion=3;if(!build.seed)build.seed=fresh().seed;panel='';build.shop=false;$('shop').hidden=true;delay=0;spawn();paused=true;deploy(mouse);if(wave%3===0){heard.clear();aside(5)}}
-function cycle(n){navButton=null;let size=panel==="rig"?classList().length:build.stock.length;cursor=(cursor+n+size)%size;displayPanel()}
+function cycle(n){navButton=null;let size=build.stock.length;cursor=(cursor+n+size)%size;displayPanel()}
 function nearest(front=true){
  let target=null,best=100
  for(let v of bots){let a=v.x-x,b=v.z-z,d=H(a,b),dot=(a*S(yaw)+b*C(yaw))/max(.01,d)
@@ -382,9 +495,9 @@ function harm(v,amount){
 const namesGun=['ARC-9','BREACH','WASP','LANCE'],mag=[30,6,48,5],extra=[10,2,16,1],sweet=[.52,.67,.42,.73]
 let charge=[0,0,0,0],span=1,miss=false,tag="",tagTime=0,kick=0,walk=0
 let reserve=[0,0,0,0]
-function supply(round=wave,role=build.rig){
+function supply(round=wave,role=roleId(),slots=kit()){
  let scale=(1+Math.floor((round-1)/3)*.24)*(role===0?1.35:1)
- return [45,9,72,8].map((n,i)=>pairs[role].includes(i)?Math.ceil(n*scale-1e-6):0)
+ return [45,9,72,8].map((n,i)=>slots.includes(i)?Math.ceil(n*scale-1e-6):0)
 }
 function refill(){
  let give=min(cap[gun]-ammo[gun],reserve[gun])
@@ -773,7 +886,7 @@ function highlight(btn){
  if(btn===navButton&&btn.classList.contains('padChoice'))return
  document.querySelectorAll('.padChoice').forEach(el=>el.classList.remove('padChoice'))
  navButton=btn;btn.classList.add('padChoice')
- if(panel)Array.from($('cards').children).forEach((el,i)=>{el.classList.toggle('active',el===btn);if(el===btn){cursor=i;ammoPreview()}})
+ if(panel)Array.from($('cards').children).forEach((el,i)=>{el.classList.toggle('active',el===btn);if(el===btn){cursor=i}})
  btn.scrollIntoView({block:'nearest',inline:'nearest'})
 }
 function selectButton(btn){
@@ -785,6 +898,16 @@ function selectButton(btn){
  else btn.click()
 }
 function browse(tap,b,axis,dt){
+ if(panel==='rig'){
+  let dx=Number(!!b[15])-Number(!!b[14]),dy=Number(!!b[13])-Number(!!b[12])
+  const a=axis(0),v=axis(1)
+  if(!dx&&!dy&&max(abs(a),abs(v))>.52){if(abs(a)>abs(v))dx=Math.sign(a);else dy=Math.sign(v)}
+  if((dx||dy)&&!navHeld){setupMove(dx,dy);note(520,.065,.02,'sine',630)}
+  navHeld=!!(dx||dy)
+  if(tap(1))setupBack()
+  else if(tap(0))setupSelect(cursor,false)
+  return
+ }
  let rows=navRows(),flat=rows.flat()
  if(!flat.includes(navButton))highlight(panel?rows[0][cursor]:flat[0])
  let dx=Number(!!b[15])-Number(!!b[14]),dy=Number(!!b[13])-Number(!!b[12])
@@ -799,16 +922,6 @@ function browse(tap,b,axis,dt){
  if(!board.hidden){if(tap(1)){ranks();guardPad();highlight($('rank'))}return}
  if(panel==='buy'){acceptUpgrade(dt,tap,b);return}
  if(tap(0)){selectButton(navButton);return}
- if(panel){
- if(panel==='rig'){
-  if(tap(1))cancelRig()
-  else if(tap(3))toggleKit('page')
-  else if(tap(4))toggleKit('rivet')
-  else if(tap(5))toggleKit('tesla')
- }
- 
- return
- }
  if(settings){if(tap(1)||tap(9))settingsView(false);else if(tap(2))$('sound').click();else if(tap(3))$('fx').click();else if(tap(5))$('test').click();return}
  if(tap(1)){if(paused)deploy(false);else ranks();return}
  if(tap(9)){if(checkpoint&&!paused)resumeRun(false);else deploy(false);return}
@@ -1399,7 +1512,7 @@ fieldLines.push("Three down. You're doing the work of two interns.")
 const replies=[["Then where's my second paycheck?","I get paid by the bullet.","I'm bleeding on company time.","Dock it from my pension."],["Good. They can carry the door.","I knocked. Nobody answered.","You should see the door.","Send me a bigger one!"],["Both of them quit. I checked.","I turned them off. Skip step two.","Plug the leak with my warranty.","Relax. I kept the receipt."],["Which one gets the dental plan?","They stood very still.","Still got my good eye.","You wanted it alive?"]]
 const retorts=[["Put that on my résumé.","Dear bullets, please come back.","That floor was filthy anyway.","I never got my deposit back.","I was counting the wrong holes.","Tell him to take a number."],["I can do it with my teeth.","Can I throw the gun?","That's how I mop.","That was my downstairs neighbor.","The spring bit me!","Come down here and say that!"],["I fixed it while it was running.","Have you tried printing more?","I just calibrated my knees.","That one's a factory reset.","Who installed this thing backwards?","I see the little red pixel."],["Don't sound so surprised.","One stamp. One kill.","I dropped a contact lens.","Subtle enough for you?","Delete that footage.","Finally. Someone with standards."]]
 retorts.forEach((row,r)=>replies[r].push(...row))
-function replySample(r,k){return k<4?60+r*4+k:76+r*6+k-4}
+function replySample(r,k){return r>=4?180+(r-4)*30+k:k<4?60+r*4+k:76+r*6+k-4}
 function replyIndex(clip){
  if(clip>=28&&clip<=31)return clip-24
  if(clip===54||clip===55)return 8
@@ -1411,6 +1524,9 @@ function replyIndex(clip){
  return -1
 }
 const taunts=[["Punch out, asshole.","Another shift covered.","That's your two weeks.","Keep the change, tin can.","Some assembly required.","You picked the wrong union.","Hope you kept the box.","Take five. Take forever.","That's a whole damn department.","Now we're short staffed.","Anybody else want overtime?","I'm taking both breaks.","Bad dog. Worse engineering.","Grounded, you flying toaster.","Nice scope. Shame about the head.","Heal that, smartass.","Management can kiss my ass.","Put that on my timesheet.","I'm too old for this shit.","That better count as sick leave."],["Knock knock, dickhead!","Found the soft bit!","Ha! Do that again!","You dropped your face!","That's my good side!","Get up! I'm still mad!","Cleanup on every aisle!","I love this job!","Line up, you beautiful idiots!","Is that all you've got?","I can do this all night!","Who's next? Both of you?","Fetch your teeth!","Get down here, you flying prick!","How's the view down there?","Medic! Oh, wait.","Big bastard fell hard!","I want his parking space!","Oh, now it's personal!","You chipped my tooth!"],["I found the off switch.","Oh good, spare parts.","That's out of warranty.","Your fan was rattling.","I'm keeping that motherboard.","Nice welds. Terrible aim.","That fixed the squeak.","Straight into the recycling.","Bulk uninstall complete.","I love a clean workshop.","There goes the server budget.","So much for redundancy.","Who put teeth on a vacuum?","Your flight trial just expired.","I'll take that lens.","Physician, repair thyself.","Oh, that's a lot of copper.","I've got plans for that chassis.","That's my soldering arm!","Well, that voids my warranty."],["You blinked.","Send someone competent.","You were a little off.","Almost impressive.","Should've stayed in cover.","I barely had to aim.","You made that embarrassingly easy.","I was aiming for the other one.","They keep forming a line.","How considerate. A group photo.","Anybody here shoot back?","I'm running out of targets.","Sit. Stay.","Clear skies.","Second best is still dead.","That was my favorite target.","All that armor. One little gap.","I expected a longer meeting.","All right. Who touched me?","Steady. Breathe. Return the favor."]]
+const specialistLines=[["They can stand behind me.","I held the door.","Still got a pulse.","Bill it to the building.","Safety first.","I'll throw the shield.","Floor's clear.","Deposit was gone anyway.","I meant to drop that.","Let him try.","Road closed.","That's a dent.","Watch the paint.","You're blocking the exit.","Denied.","I said single file.","Walk it off, champ.","Next in line.","Everybody stay behind me.","That's a traffic jam.","Three lanes. No waiting.","Crowd control.","No pets allowed.","Flight canceled.","Nice shot. My turn.","Nobody's coming for you.","Big truck. Bad brakes.","I wanted that parking spot.","That one got through.","Okay. That hurt."],["Oh, okay. Everything!","Look at the sparks!","That's just a fuse.","Put it on my tab.","Still got all ten fingers!","Can I use the bad grenades?","Whee!","Worth every penny.","That was the wrong wire.","I see him. Hi!","Pop goes the circuits!","Aw, it squeaked!","That's my favorite noise.","I love a short fuse.","Whoops. Permanent.","Bits everywhere!","I call that modern art.","I barely touched it.","Look, a fireworks show!","One big happy accident!","Oh, that was gorgeous.","Can we do that again?","Bad puppy!","Look out below!","Smile for the scope!","No refunds, doc.","Did you see that blast?","I found the big red button!","Hey! I'm working here!","Ow! That's my good hand!"]]
+for(const row of specialistLines){replies.push(row.slice(0,10));taunts.push(row.slice(10))}
+for(let i=4;i<6;i++){career.lines[i]??=[];career.replies[i]??=[]}
 let barkAfter=0
 function chooseTaunt(rig,kind){
  const recent=career.lines[rig],specific={hound:12,drone:13,sniper:14,medic:15}[kind]
@@ -1426,12 +1542,12 @@ function chooseTaunt(rig,kind){
 }
 function taunt(kind){
  if(!playing||paused||chatter||queuedStreak||hp<=0||activeClock<radioUntil||activeClock<barkAfter)return
- const rig=build.rig,k=chooseTaunt(rig,kind)
+ const rig=roleId(),k=chooseTaunt(rig,kind)
  if(k<0)return
- const clip=100+rig*20+k,duration=clips[clip]?.duration||2.5
+ const clip=rig>=4?190+(rig-4)*30+k:100+rig*20+k,duration=clips[clip]?.duration||2.5
  const call=chatter={id:22,reply:true,voice:muted?null:sample(clip,.92),clip}
  const el=$('comms')
- el.dataset.reply=className();el.style.setProperty('--speaker',rigs[rig][6])
+ el.dataset.reply=className();el.style.setProperty('--speaker',classInfo(rig)[6])
  el.textContent=taunts[rig][k];el.hidden=false
  radioUntil=activeClock+duration+.12;barkAfter=activeClock+6+rand()*3
  setTimeout(()=>{if(chatter===call)silenceRadio()},duration*1000)
@@ -1483,18 +1599,18 @@ function dispatchLine(id){
  radioUntil=activeClock+max(5.1,duration+.15)
  const call=chatter
  $('comms').classList.toggle('hr',id===12||clip===11);$('comms').textContent=text;$('comms').hidden=false
- const rig=build.rig,k=replyIndex(clip)
+ const rig=roleId(),k=replyIndex(clip)
  setTimeout(()=>{
   if(chatter!==call)return
   if(id>=5&&id<=7){silenceRadio();radioUntil=barkAfter=0;taunt('boss');return}
-  if(k<0||!playing||paused||hp<=0||build.rig!==rig||queuedStreak||
+  if(k<0||!playing||paused||hp<=0||roleId()!==rig||queuedStreak||
      (k!==0&&(activeClock<replyAfter||lastReply===k||career.replies[rig].includes(k))))return silenceRadio()
   career.replies[rig].push(k);if(career.replies[rig].length>3)career.replies[rig].shift()
   lastReply=k;replyAfter=activeClock+10
   const index=replySample(rig,k),seconds=clips[index]?.duration||2.6
   call.reply=true;call.voice=muted?null:sample(index,1.12)
   const el=$('comms')
-  el.dataset.reply=className();el.style.setProperty('--speaker',rigs[rig][6])
+  el.dataset.reply=className();el.style.setProperty('--speaker',classInfo(rig)[6])
   el.textContent=replies[rig][k]
   radioUntil=max(radioUntil,activeClock+seconds+.2)
   setTimeout(()=>{if(chatter===call)silenceRadio()},seconds*1000)
@@ -1707,12 +1823,20 @@ cv.onmousedown=e=>{if(playing&&e.button===0)fire=true};onmouseup=()=>fire=aim=fa
 onkeydown=e=>{if(loss)return lossKey(e);if(!playing&&e.repeat&&e.code==='Enter'){e.preventDefault();return}if(pending){e.preventDefault();if(e.key==='Enter')submitName();else if(e.key==='Backspace')erase();else if(/^[A-Za-z0-9]$/.test(e.key))addLetter(e.key.toUpperCase());return}
  if(!board.hidden&&['Escape','KeyH'].includes(e.code)){e.preventDefault();ranks();return}
  if(!board.hidden){e.preventDefault();return}if(settings){if(e.code==='Escape')settingsView(false);return}if(panel){e.preventDefault();if(e.repeat)return
- if(panel==='rig'&&['KeyT','KeyQ','KeyE'].includes(e.code)){toggleKit(({KeyT:'page',KeyQ:'rivet',KeyE:'tesla'})[e.code]);return}
+ if(panel==='rig'){
+  if(e.code==='Escape')setupBack()
+  if(e.code==='Enter')setupSelect(cursor,true)
+  if(['KeyA','ArrowLeft'].includes(e.code))setupMove(-1,0)
+  if(['KeyD','ArrowRight'].includes(e.code))setupMove(1,0)
+  if(['KeyW','ArrowUp'].includes(e.code))setupMove(0,-1)
+  if(['KeyS','ArrowDown'].includes(e.code))setupMove(0,1)
+  return
+ }
  if(e.code==='ArrowLeft'||e.code==='KeyA')cycle(-1)
  if(e.code==='ArrowRight'||e.code==='KeyD')cycle(1)
  if(e.code==='Enter')choose(cursor,true)
  
- else if(panel==='rig'&&e.code==='Escape')cancelRig();return}
+ return}
  
  if(!playing){if(e.code==='KeyC'&&checkpoint&&!paused&&board.hidden)resumeRun(true);if(e.code==='KeyH'||(!board.hidden&&e.code==='Escape'))ranks();return}keys[e.code]=1;if(e.code==='KeyG'&&!e.repeat)launchGrenade();if(e.code==='KeyQ'&&!e.repeat)quickTurn();if(e.code==='KeyE'&&!e.repeat)jump();if(e.code==='Space'&&!e.repeat)dashPress();if(e.code==='Escape')stop('PAUSED',true);if(/^Digit[12]$/.test(e.code))swap(kit()[Number(e.code[5])-1]);if(e.code==='KeyR'&&!e.repeat)loadGun()}
 onkeyup=e=>keys[e.code]=0
@@ -3158,7 +3282,7 @@ for(let [a,b,w,d,h] of decks){
  if(indicator>0){c.save();c.translate(W/2,Y/2);c.rotate(impactAngle-yaw);c.beginPath();c.arc(0,0,Y*.17,-1.91,-1.23);c.lineWidth=6;c.strokeStyle='rgba(255,75,32,'+min(1,indicator*3)+')';c.stroke();c.restore()}
  if(chain>0&&combo>1){txt(combo+'× CHAIN',30,181,19,mint);rect(32,208,120*chain/3.35,3,mint)}
  if(evade>0||bonus>0){c.save();c.textAlign='center';txt(evade>0?'EVADE   +25 PTS':'KILL CHAIN   +50 PTS',W/2,65,21,mint);c.restore()}
- txt(className(),30,149,15,rigs[build.rig][6])
+ txt(className(),30,149,15,classInfo(roleId())[6])
  txt(points+' PTS' ,30,125,18,mint)
  if(sent.startsWith('unavailable'))txt('Controller output unavailable',30,149,15,mint)
  if(bots.length){
@@ -3168,7 +3292,7 @@ for(let [a,b,w,d,h] of decks){
  rect(260,77,152*clockLeft/waveTime(),4,t<=5?'tomato':mint)}
  rect(24,24,227,70,'#1c1412ea');txt('ROUND '+wave+(build.endless?' / ∞':' / 12'),38,54,23,mint);txt('WAVE '+stage+'/3    •    '+bots.length+' LEFT',38,80,16)
  rect(25,Y-80,224,55,'#160f0efa')
- c.imageSmoothingEnabled=false;c.drawImage(faces[build.rig],26,Y-88,73,62)
+ c.imageSmoothingEnabled=false;c.drawImage(faces[roleId()],26,Y-88,73,62)
  txt('HEALTH',108,Y-63,12,'#edb581');txt(hp,107,Y-34,29,hp>30?mint:'tomato')
  for(let k=0;k<9;k++)rect(171+7*k,Y-56,5,21,k<hp/maxhp()*9?(hp>30?'#ed4a21':'#ffad27'):'#4c372f')
  rect(W-259,Y-80,234,55,'#160f0efa');txt(dry()?'EMERGENCY': 'MAG + RESERVE',W-242,Y-64,12,'#edb581');txt(dry()?label('R2  /  ARC BACKUP'):reload?'RELOADING':gunName(gun)+'   '+ammo[gun]+' + '+reserve[gun],W-242,Y-35,21,mint)

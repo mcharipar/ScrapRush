@@ -16,8 +16,8 @@ careerView();check(!board.hidden&&document.querySelectorAll('.medals>div').lengt
 
 check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length+taunts.flat().length,'every call has audio')
 check(radioPools[0].includes(59)&&fieldLines[19].includes('interns'),'interns restored')
-for(let r=0;r<4;r++)for(let k=0;k<10;k++)check(replies[r][k]&&AUDIO[replySample(r,k)],'class response')
-check(new Set(replies.flatMap((row,r)=>row.map((_,k)=>replySample(r,k)))).size===40,'unique reply samples')
+for(let r=0;r<6;r++)for(let k=0;k<10;k++)check(replies[r][k]&&AUDIO[replySample(r,k)],'class response')
+check(new Set(replies.flatMap((row,r)=>row.map((_,k)=>replySample(r,k)))).size===60,'unique reply samples')
 ;[28,29,30,31,54,56].forEach((clip,k)=>check(replyIndex(clip)===k+4,'event mapping'))
 for(let [key,pool] of Object.entries(radioPools)){
  let previous=-1
@@ -42,8 +42,13 @@ for(let [i,key] of ['HOUND','SNIPER','FUEL BLAST','WALKER MORTAR','DRONE','MEDIC
 }
 check(navRows().flat().includes($('fullscreen')),'screen option')
 
+function selectDefault(m){
+ choose(m,false)
+ for(const id of pairs[m])choose(loadoutOptions().indexOf(id),false)
+ choose(0,false)
+}
 for(let m=0;m<4;m++){
- showPanel('rig');choose(m,false);check(gun===m&&hp===(m===1?135:100),'class '+m)
+ showPanel('rig');selectDefault(m);check(gun===m&&hp===(m===1?135:100),'class '+m)
  {
   const timer=window.setTimeout,queue=[]
   try{
@@ -135,7 +140,7 @@ for(let m=0;m<4;m++){
  check(!fueled(i)&&bots[0].h===12,'single detonation')
  draw();check(g.getError()===0,'fuel rendering')
 }
-options();deploy(false);choose(0,false);pad()
+options();deploy(false);selectDefault(0);pad()
 pad(4);update(.1);check(jumps===1&&altitude>0,'jump');pad();pad(4);update(.1);check(jumps===2,'double');pad();let speed=rise;pad(4);check(rise===speed,'no triple');pad()
 for(let j=0;j<55;j++)update(.02)
 check(!jumps&&!altitude,'land')
@@ -180,7 +185,7 @@ dashPress();check(dash===2.5&&!slideLeft,'dash');update(.1);dashPress();update(.
 gun=0;cd=0;shoot();check(burstLeft===2,'burst');update(.08);update(.08);check(!burstLeft&&ammo[0]===cap[0]-3,'3 rounds')
 reset()
 for(let gk=0;gk<4;gk++){
- build.rig=gk;gun=gk;stock();check(Math.floor((build.stock[0]-18)/2)===gun,'stock')
+ delete build.slots;build.rig=gk;gun=gk;stock();check(Math.floor((build.stock[0]-18)/2)===gun,'stock')
  build.mods[18+2*gun]=1;stock();check(build.stock[0]===19+2*gun,'second')
 }
 build=fresh();reset()
@@ -339,14 +344,35 @@ if(which===3){
  for(let n of [16,20,24]){wave=n;shots=[];bossPhase({x:1,z:2,broken:true,phaseTimer:0},.01);check(shots.length===[14,0,3][bossTier()],'boss phase')}
 }
 if(which===3){
+ // Exercise the actual controller path, including a held button at confirmation.
+ pending=null;loss=null;settings=false;board.hidden=true;career.kills=1000
+ showPanel('rig');guardPad()
+ const release=()=>{for(let i=0;i<28;i++)pad()}
+ release()
+ controller(.016,sony('DualSense HID',[0,.95,0,0],0));pad()
+ check(cursor===3,'stick moves down one row')
+ pad(32768);pad();check(cursor===4,'D-pad right')
+ pad(2);pad();check(setupStep===1&&rolePick===4,'pick vanguard')
+ pad(2);pad();pad(2)
+ for(let i=0;i<32;i++)pad(2)
+ check(setupStep===2&&!playing,'held confirm cannot deploy')
+ release();pad(4);pad();check(setupStep===1&&picks.length===1,'back to primary')
+ pad(2);release();pad(2);pad()
+ check(playing&&build.role===4&&kit().join(',')==='0,1','controller launch')
+ storeState();playing=false;resumeRun(false)
+ check(kit().join(',')==='0,1'&&gun===0,'custom loadout resume')
+ for(let r=4;r<=5;r++)for(let i=0;i<20;i++)check(taunts[r][i]&&AUDIO[190+(r-4)*30+i],'specialist taunt')
+ check(new Set(faces.map(f=>f.toDataURL())).size===6,'unique portraits')
  career.kills=0;career.rounds=career.perfect=career.bosses=0
- useRivet=useTesla=false;showPanel('rig');toggleKit('page');toggleKit('rivet')
- check(!specialistPage&&!useRivet,'rank locks')
- career.kills=40;toggleKit('rivet');check(useRivet&&rankLevel()===2,'gun unlock')
- career.kills=160;toggleKit('page');check(classList().length===1,'vanguard unlock')
- choose(0,false);check(build.role===4&&maxhp()===120&&countMod(26),'vanguard perks')
+ showPanel('rig');choose(4,false);check(setupStep===0,'class locked')
+ choose(0,false);choose(loadoutOptions().indexOf(4),false);check(!picks.length,'gun locked');setupBack()
+ career.kills=160;choose(4,false);choose(loadoutOptions().indexOf(4),false);choose(loadoutOptions().indexOf(1),false)
+ check(setupStep===2&&!playing,'review before launch')
+ setupBack();check(setupStep===1&&picks[0]===4,'preserve primary')
+ choose(loadoutOptions().indexOf(3),false);choose(0,false)
+ check(build.role===4&&maxhp()===120&&countMod(26)&&otherGun()===3,'vanguard perks')
  shoot();check(!burstLeft&&gunName(0)==='RIVET','rivet fire')
- career.kills=1000;showPanel('rig');toggleKit('page');toggleKit('tesla');choose(1,false)
+ career.kills=1000;showPanel('rig');choose(5,false);choose(loadoutOptions().indexOf(5),false);choose(loadoutOptions().indexOf(1),false);choose(0,false)
  check(build.role===5&&gunName(2)==='TESLA'&&countMod(13)&&countMod(11),'saboteur')
  wave=1;stock();check(build.stock.some(i=>i>=29),'career upgrade')
  for(let j=0;j<6;j++){
