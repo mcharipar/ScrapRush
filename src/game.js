@@ -23,7 +23,16 @@ function stepTurn(dt){
 }
 $('turnStyle').onclick=()=>{smoothTurn=!smoothTurn;$('turnStyle').textContent=smoothTurn?'TURN • SMOOTH':'TURN • SNAP'}
 function applyMotion(dt,p){
- if(!zoom||!gyro||!p.id.startsWith('DualSense HID')||performance.now()-motionAt>90||turnTime>0)return
+ if(!zoom||!gyro||turnTime>0)return
+ if(p.motion){
+  if(performance.now()-p.motion.time<120){
+   const clean=v=>abs(v)<.018?0:v
+   yaw-=clean(p.motion.y)*dt*.82
+   pitch=clamp(pitch+clean(p.motion.x)*dt*.8,-1.25,1.25)
+  }
+  return
+ }
+ if(!p.id.startsWith('DualSense HID')||performance.now()-motionAt>90)return
  let vibrating=performance.now()<recoilUntil
  const rate=n=>Math.sign(n)*clamp(abs(n)-(vibrating?58:12),0,2300)*Math.PI/(180*16.4)
  yaw-=rate(gy)*dt*.72
@@ -596,6 +605,14 @@ function loadGun(){
  note(640,.32,.13,'sine',1200);pulse(1)
  }else{miss=true;reload+=.42;tagTime=.55;tag="MISSED";aside(10);noise(.32,900,.24)}
 }
+let wheelReady=0
+addEventListener('wheel',e=>{
+ if(!playing||!e.deltaY||e.ctrlKey)return
+ e.preventDefault()
+ const now=performance.now()
+ if(now>=wheelReady)swap(otherGun())
+ wheelReady=now+140
+},{passive:false})
 function swap(n){if(!kit().includes(n)||n===gun)return;action();burstLeft=0;gun=n;reload=0;miss=false;kick=0;cd=max(.18,cd);if(!ammo[gun]&&reserve[gun])loadGun()}
 let points=0,saveTask=Promise.resolve(),board=$('board'),revision=Date.now()*100,checkpoint=null,historyRows=[]
 const hosted=location.hostname==='127.0.0.1'
@@ -658,7 +675,7 @@ function options(){
  $('record').textContent=(available?'SAVED   •   ROUND '+checkpoint.wave+'   /   '+checkpoint.points+' PTS      ':'')+'BEST   '+(historyRows[0]?.[0]||0).toLocaleString()+' PTS'
 }
 function storeState(clear=false){
- let value=clear?null:{reserve,altitude,rise,jumps,clockLeft,stage,wave,points,hp,kills,x,z,yaw,pitch,tm,bots,shots,ammo,gun,charge,reload,span,miss,dash,cd,delay,build}
+ let value=clear?null:{arena,reserve,altitude,rise,jumps,clockLeft,stage,wave,points,hp,kills,x,z,yaw,pitch,tm,bots,shots,ammo,gun,charge,reload,span,miss,dash,cd,delay,build}
  const snapshot=value?JSON.parse(JSON.stringify(value)):null
  if(build.endless)endlessSave=snapshot
  else checkpoint=snapshot
@@ -668,7 +685,11 @@ function storeState(clear=false){
 }
 function resumeRun(mouse,data=checkpoint){
  if(!data||playing)return
- let savedStart=data.build.start;build=data.build;capacity();reset();wave=data.wave-1;spawn();build.start=savedStart||{points:0,kills:0,hp:maxhp(),gun:kit()[0]};stage=data.stage||(data.build.shop?3:1)
+ let savedStart=data.build.start;build=data.build;capacity();reset();wave=data.wave-1;
+ // Older saves used two rounds per district. Keep their geometry until round end.
+ const savedArena=data.arena??Math.floor(wave/2)%6
+ if(savedArena!==districtFor(wave+1))build.restoredDistrict=[wave+1,savedArena]
+ spawn();build.start=savedStart||{points:0,kills:0,hp:maxhp(),gun:kit()[0]};stage=data.stage||(data.build.shop?3:1)
  ;({wave,points,hp,kills,x,z,yaw,pitch,tm,bots,shots,ammo,gun,charge,reload,span,miss,dash,cd,delay,build}=data);reserve=data.reserve||supply();altitude=data.altitude||0;rise=data.rise||0;jumps=data.jumps||0;clockLeft=data.clockLeft??waveTime();dash=min(dash,2.33)
  while(ammo.length<4)ammo.push(cap[ammo.length]);while(charge.length<4)charge.push(0)
  for(let j=0;j<4;j++)if(!kit().includes(j))ammo[j]=reserve[j]=charge[j]=0
@@ -828,7 +849,7 @@ function updateLabels(){
  $('sound').textContent=label('□ AUDIO • ')+(muted?'OFF':'ON')
  $('test').textContent=label('R1 TEST DAMAGE')
  if($('title').querySelector('b'))$('desc').innerHTML=label('Campaign  /  12 rounds across 6 arenas<br>Endless  /  Survive escalating rounds with a separate save<br>△ / L1 cycle weapons　 •　 R1 reload　 •　 L2 aim')
- $('gyro').textContent=family===0?'GYRO '+(gyro?'ON':'OFF'):'GYRO • PS5 ONLY';if(panel)displayPanel()
+ $('gyro').textContent='GYRO '+(gyro?'ON':'OFF');if(panel)displayPanel()
  if(!playing)options()
 }
 function changePref(which){
@@ -881,9 +902,10 @@ function pickPad(){
  choices.push({key:'ps',pad:held,target:0,type:0,rumble:nativePad.id.startsWith('DualSense HID')})
  }
  if(live)for(let row of deviceList){
- let [id,type,mask,edges,lx,ly,rx,ry,cap]=row
+ let [id,type,mask,edges,lx,ly,rx,ry,cap,sx,sy]=row
  let name=['','Xbox / XInput','Switch Pro','8BitDo','PlayStation'][type]
  let pad={id:name+' #'+id,axes:[lx,ly,rx,ry].map(n=>n/32768),buttons:Array.from({length:16},(_,i)=>({pressed:!!((mask|edges)&(1<<i))}))}
+ if(Number.isFinite(sx)){pad.motion={x:sx/10000,y:sy/10000,time:lastSample}}
  row[3]=0
  choices.push({key:'s'+id,pad,target:id,type,rumble:!!cap})
  }
@@ -915,10 +937,11 @@ function pickPad(){
  let web=q.web||(!q.rumble&&pads.find(p=>q.type===3?/8bitdo|2dc8/i.test(p.id):q.type===2?/057e|switch|nintendo/i.test(p.id):q.type===1?/xinput|xbox/i.test(p.id):/054c|dualsense/i.test(p.id)))
  webMotor=web?.vibrationActuator?.playEffect?web.vibrationActuator:null
  lastDriver=q.rumble||webMotor?'':q.type===3?'NO RUMBLE • TRY X MODE':'NO RUMBLE'
+ if(q.pad.motion)motionAt=q.pad.motion.time
  if(!pref()[1])return q.pad
  let buttons=Array.from(q.pad.buttons)
  for(let j of [0,2])[buttons[j],buttons[j+1]]=[buttons[j+1],buttons[j]]
- return {id:q.pad.id,axes:q.pad.axes,buttons}
+ return {...q.pad,id:q.pad.id,axes:q.pad.axes,buttons}
 }
 function settingsView(state){
  settings=state;navButton=null;if(state)drawGuide()
@@ -1715,7 +1738,11 @@ function deathCall(source){
 }
 const districtBoss=['SCRAPJACK','THE FOREMAN','WHITEOUT','BONE PRESS','THE BROKER','THE DIRECTOR']
 const phaseNames=['RAM  /  SIDESTEP','CROSSFIRE  /  JUMP','FROST FAN  /  DODGE','AFTERSHOCK  /  JUMP','BLINK  /  TURN','SPIRAL  /  KEEP MOVING']
-function bossArena(){return Math.floor(max(0,wave-1)/2)%6}
+// Each half visits every district. Even rounds cover all six bosses.
+function districtFor(round){return [0,2,3,1,5,4,1,3,4,0,2,5][max(0,round-1)%12]}
+function bossArena(){
+ return build.restoredDistrict?.[0]===wave?build.restoredDistrict[1]:districtFor(wave)
+}
 function bossTier(){return Math.floor(bossArena()/2)}
 function districtAttack(v,dt){
  const id=bossArena()
@@ -1873,7 +1900,7 @@ function lossKey(e){
 function spawn(){
  tape=[];recordAt=-1;lastDamage='';healthWarned=false;queuedStreak=null;radioUntil=0;lastReply=-1;replyAfter=0;silenceRadio()
 turnTime=turnLock=0;altitude=rise=jumps=0;slideLeft=tapLeft=burstLeft=0;dash=0;combo=chain=bonus=evade=indicator=0;
- charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;if(build.fuelRound!==wave){build.grenade=null;build.usedGL=false;build.spent=[];build.fuelRound=wave}stage=1;arena=Math.floor((wave-1)/2)%6;sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
+ charge=[0,0,0,0];miss=false;combatTime=tagTime=kick=0;wave++;if(build.fuelRound!==wave){build.grenade=null;build.usedGL=false;build.spent=[];build.fuelRound=wave}stage=1;arena=bossArena();sector=Math.floor(arena/2);notice=2;hp=min(maxhp(),hp+18);ammo=cap.map((n,i)=>kit().includes(i)?n:0);reserve=supply();shots=[];reload=0
  {
 x=0;z=-17.8;yaw=pitch=0;generateArena()}
  build.start={points,kills,hp,gun:kit().includes(gun)?gun:kit()[0]}
@@ -3417,7 +3444,7 @@ function loop(now){if(leaving)return
  if(settings){
  let info=activeKey?('Press a button to check it   •   '+(lastDriver||'RUMBLE AVAILABLE')+(lastKey?'   /   '+lastKey:'')):'Press a button on the controller you want to use'
  if($('padInfo').textContent!==info)$('padInfo').textContent=info
- let label=family!==0?'GYRO • PS5 ONLY':!gyro?'GYRO OFF':now-motionAt<240?'GYRO READY':'GYRO • NO SIGNAL'
+ let label=!gyro?'GYRO OFF':now-motionAt<240?'GYRO READY':'GYRO • NO SIGNAL'
  if($('gyro').textContent!==label)$('gyro').textContent=label}
  let dt=min(.04,(now-prev)/1000);prev=now;controller(dt)
  if(playing)update(dt)

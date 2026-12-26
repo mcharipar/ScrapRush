@@ -31,7 +31,7 @@ for old,new in [
     ('detail=true','detail=false'), ('antialias:true','antialias:false'),
     ('if(mouse)cv.requestPointerLock()?.catch(()=>{})',''),
     ('Press a controller button to connect','Drag left to move • Drag right to aim • Hold FIRE and drag to shoot'),
-    ('prev=now;controller(dt)','prev=now;if(!editingTouch)controller(dt);touchFrame()'),
+    ('prev=now;controller(dt)','prev=now;if(!editingTouch)controller(dt);touchFrame(dt)'),
     ('\nrequestAnimationFrame(loop)\n','\n'+mobile+'\nrequestAnimationFrame(loop)\n')
 ]:
     assert old in page, old

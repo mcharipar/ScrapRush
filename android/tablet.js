@@ -48,7 +48,18 @@ touchDeck.onpointermove=e=>{
  }
 }
 touchDeck.onpointerup=touchDeck.onpointercancel=touchDeck.onlostpointercapture=e=>fingers.delete(e.pointerId)
-function touchFrame(){
+let tabletSensor=null
+window.tabletMotion=(x,y,pad)=>{
+ motionAt=performance.now()
+ tabletSensor={x,y,time:motionAt,pad}
+}
+function touchFrame(dt){
+ if(settings){
+  const source=tabletSensor&&performance.now()-tabletSensor.time<240?(tabletSensor.pad?'PAD':'TABLET'):'NO SIGNAL'
+  $('gyro').textContent=gyro?'GYRO • '+source:'GYRO OFF'
+  if(window.rumbleRoute)$('padInfo').textContent='VIBRATION / '+window.rumbleRoute+'   •   '+(window.mobileController?.id||'Touch')
+ }
+ if(playing&&connected&&tabletSensor)applyMotion(dt,{motion:tabletSensor})
  if(!connected&&!playing&&menu.style.display!=='none'){
   for(const id of ['resume','start','rank','done','fx','sound','test']){
    const el=$(id),clean=el.textContent.replace(/^(?:[✕○△□]|L1|R1) +/,'')
@@ -70,6 +81,7 @@ function touchFrame(){
  touchDeck.hidden=!playing||(connected&&!forceTouch)
  if(touchDeck.hidden){fingers.clear();scoped=false;return}
  zoom=zoom||scoped
+ if(!connected&&tabletSensor)applyMotion(dt,{motion:tabletSensor})
  for(const p of fingers.values()){
   if(p.mode==='move'){mx=p.dx;my=p.dy}
   if(p.mode==='fire')pfire=true
@@ -89,7 +101,9 @@ window.tabletPause=()=>{
  if(playing)stop('PAUSED',true)
  ac?.suspend()
 }
-let tabletTrack=0
+let tabletTrack=Math.floor(Math.random()*3)
+if(tabletTrack===Number(localStorage.lastOpening))tabletTrack=(tabletTrack+1+Math.floor(Math.random()*2))%3
+localStorage.lastOpening=tabletTrack
 function tabletMusic(){
  if(!clips[AUDIO.length-3+tabletTrack])return setTimeout(tabletMusic,500)
  const song=ac.createBufferSource(),level=ac.createGain()
@@ -104,6 +118,7 @@ function startTabletAudio(){
  unlock()
  if(!startedMusic){startedMusic=true;tabletMusic()}
 }
+startTabletAudio()
 document.addEventListener('pointerdown',startTabletAudio,{once:true,capture:true})
 document.addEventListener('pointerdown',unlock,true)
 

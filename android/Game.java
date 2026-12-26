@@ -3,6 +3,7 @@ package com.mcharipar.scraprush;
 import android.webkit.*;
 import android.os.*;
 import android.view.*;
+import android.hardware.*;
 import android.hardware.input.InputManager;
 import java.io.IOException;
 
@@ -18,19 +19,20 @@ public class Game extends android.app.Activity {
     private final InputManager.InputDeviceListener listener = new InputManager.InputDeviceListener(){
         public void onInputDeviceAdded(int id){}
         public void onInputDeviceChanged(int id){}
-        public void onInputDeviceRemoved(int id){if(device==id) clearInput();}
+        public void onInputDeviceRemoved(int id){if(device==id){clearInput();startMotion(null);}}
     };
     private void clearInput(){
         device=-1;
         keys=axes=edges=0;
         lx=ly=rx=ry=0;
-        if(motor!=null) motor.cancel();
+        cancelMotors();
         game.evaluateJavascript("window.androidPad?.()",null);
     }
     private void select(InputDevice pad){
         if(device!=pad.getId()){
             clearInput();
             device=pad.getId();
+            startMotion(pad);
         }
         if(queued)return;
         queued=true;
@@ -73,24 +75,79 @@ public class Game extends android.app.Activity {
         if(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER),e.getAxisValue(MotionEvent.AXIS_GAS))>.22)axes|=128;
         return true;
     }
+    private SensorManager sensors;
+    private boolean padGyro;
+    private final SensorEventListener listenerGyro=new SensorEventListener(){
+        public void onAccuracyChanged(Sensor s,int accuracy){}
+        public void onSensorChanged(SensorEvent event){
+            float x=event.values[0],y=event.values[1];
+            if(!padGyro){
+                int rot=getWindowManager().getDefaultDisplay().getRotation();
+                float a=x;
+                if(rot==Surface.ROTATION_90){x=-y;y=a;}
+                if(rot==Surface.ROTATION_180){x=-x;y=-y;}
+                if(rot==Surface.ROTATION_270){x=y;y=-a;}
+            }
+            game.evaluateJavascript("window.tabletMotion?.("+x+","+y+","+padGyro+")",null);
+        }
+    };
+    private boolean motionFrom(SensorManager manager){
+        sensors=manager;
+        if(manager==null)return false;
+        Sensor sensor=manager.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        return sensor!=null && manager.registerListener(listenerGyro,sensor,20000);
+    }
+    private void startMotion(InputDevice pad){
+        if(sensors!=null)sensors.unregisterListener(listenerGyro);
+        padGyro=false;
+        if(Build.VERSION.SDK_INT>=31 && pad!=null){
+            try {padGyro=motionFrom(pad.getSensorManager());}catch(RuntimeException ignored){}
+        }
+        if(!padGyro)motionFrom(getSystemService(SensorManager.class));
+    }
+    private VibratorManager motors;
+    private void cancelMotors(){
+        if(motors!=null)motors.cancel();
+        if(motor!=null)motor.cancel();
+        motors=null;motor=null;
+    }
+    private String rumble(int kind){
+        cancelMotors();
+        if(kind<1||kind>8||!hasWindowFocus())return "OFF";
+        InputDevice pad=InputDevice.getDevice(device);
+        VibrationEffect effect=kind==3?
+            VibrationEffect.createWaveform(new long[]{0,260,60,190,60,120},-1):
+            VibrationEffect.createOneShot(new long[]{0,70,235,0,90,160,38,85,310}[kind],255);
+        android.media.AudioAttributes attr=new android.media.AudioAttributes.Builder()
+            .setUsage(android.media.AudioAttributes.USAGE_GAME).build();
+        if(pad!=null){
+            if(Build.VERSION.SDK_INT>=31){
+                motors=pad.getVibratorManager();
+                if(motors.getVibratorIds().length>0){
+                    motors.vibrate(CombinedVibration.createParallel(effect));
+                    return "CONTROLLER";
+                }
+            }
+            motor=pad.getVibrator();
+            if(motor!=null&&motor.hasVibrator()){
+                motor.vibrate(effect,attr);
+                return "CONTROLLER";
+            }
+        }
+        motor=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+        if(motor==null||!motor.hasVibrator())return "NO MOTOR";
+        motor.vibrate(effect,attr);
+        return "TABLET";
+    }
     public class Feedback {
         @JavascriptInterface public void pulse(int kind){
             runOnUiThread(()->{
-                if(motor!=null)motor.cancel();
-                if(kind<1||kind>8||!hasWindowFocus())return;
-                InputDevice pad=InputDevice.getDevice(device);
-                motor=pad==null?null:pad.getVibrator();
-                if(motor==null||!motor.hasVibrator())motor=(Vibrator)getSystemService(VIBRATOR_SERVICE);
-                if(motor==null||!motor.hasVibrator())return;
-                if(kind==3)motor.vibrate(VibrationEffect.createWaveform(
-                    new long[]{0,220,55,170,60,100},new int[]{0,255,0,245,0,180},-1));
-                else motor.vibrate(VibrationEffect.createOneShot(
-                    new long[]{0,45,205,0,80,145,22,62,290}[kind],
-                    new int[]{0,155,255,0,140,220,95,125,250}[kind]));
+                String route;
+                try{route=rumble(kind);}catch(RuntimeException e){route="UNAVAILABLE";}
+                game.evaluateJavascript("window.rumbleRoute='"+route+"'",null);
             });
         }
     }
-
     public void onCreate(Bundle state) {
         super.onCreate(state);
         game = new WebView(this);
@@ -134,12 +191,14 @@ public class Game extends android.app.Activity {
     protected void onPause() {
         game.evaluateJavascript("window.tabletPause?.()", null);
         clearInput();
+        if(sensors!=null)sensors.unregisterListener(listenerGyro);
         game.onPause();
         super.onPause();
     }
     protected void onResume() {
         super.onResume();
         game.onResume();
+        startMotion(null);
     }
     protected void onDestroy() {
         getSystemService(InputManager.class).unregisterInputDeviceListener(listener);

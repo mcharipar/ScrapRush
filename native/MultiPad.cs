@@ -24,7 +24,11 @@ public static class MultiPad {
  [DllImport(DLL)] static extern uint SDL_GetGamepadProperties(IntPtr p);
  [DllImport(DLL)] static extern byte SDL_GetBooleanProperty(uint id,string name,byte fallback);
  [DllImport(DLL)] static extern byte SDL_RumbleGamepad(IntPtr p,ushort lo,ushort hi,uint ms);
+ [DllImport(DLL)] static extern byte SDL_SetGamepadSensorEnabled(IntPtr p,int sensor,byte enabled);
+ [DllImport(DLL)] static extern byte SDL_GetGamepadSensorData(IntPtr p,int sensor,[Out] float[] values,int count);
  class Controller {
+  public float[] gyro;
+  public string motion="";
   public int id,profile,bits,pending;
   public bool capable,rumbling;
   public IntPtr handle;
@@ -39,7 +43,7 @@ public static class MultiPad {
   lock(gate){
    var rows=new List<string>();
    foreach(var p in list){
-    rows.Add("["+p.id+","+p.profile+","+p.bits+","+p.pending+","+string.Join(",",p.axes)+","+(p.capable?1:0)+"]");p.pending=0;
+    rows.Add("["+p.id+","+p.profile+","+p.bits+","+p.pending+","+string.Join(",",p.axes)+","+(p.capable?1:0)+p.motion+"]");p.pending=0;
    }
    return "["+string.Join(",",rows)+"]";
   }
@@ -72,6 +76,7 @@ public static class MultiPad {
     var h=SDL_OpenGamepad(id);if(h==IntPtr.Zero)continue;
     int type=SDL_GetGamepadType(h);
     var pad=new Controller{id=id,handle=h,profile=vid==0x2dc8?3:vid==0x057e||type>=7&&type<=10?2:vid==0x54c||type>=4&&type<=6?4:1};
+    if(SDL_SetGamepadSensorEnabled(h,2,1)!=0)pad.gyro=new float[3];
     pad.capable=SDL_GetBooleanProperty(SDL_GetGamepadProperties(h),"SDL.joystick.cap.rumble",0)!=0;
     lock(gate)list.Add(pad);
    }
@@ -96,6 +101,8 @@ public static class MultiPad {
      if(map[i]<0?SDL_GetGamepadAxis(h,i-2)>7200:SDL_GetGamepadButton(h,map[i])!=0)bits|=1<<i;
     }
     lock(gate){
+     if(p.gyro!=null)p.motion=SDL_GetGamepadSensorData(h,2,p.gyro,3)!=0?
+      ","+(int)(p.gyro[0]*10000)+","+(int)(p.gyro[1]*10000):"";
      p.pending|=bits&~p.bits;p.bits=bits;
      for(int a=0;a<4;a++)p.axes[a]=SDL_GetGamepadAxis(h,a);
     }

@@ -191,9 +191,10 @@ for(let gk=0;gk<4;gk++){
  build.mods[18+2*gun]=1;stock();check(build.stock[0]===19+2*gun,'second')
 }
 build=fresh();reset()
-let arenas=new Set(),total=0
+let arenas=new Set(),bossMaps=new Set(),lastMap=-1,total=0
 for(let k=1;k<=12;k++){
  for(let m=1;m<=3;m++){
+ if(m===1){check(lastMap!==arena,'map rotation');lastMap=arena;if(k%2===0)bossMaps.add(arena)}
  check(stage===m&&wave===k,'wave '+k+' '+m);arenas.add(arena);total++
  check(!blocked(x,z,.32)&&bots.every(v=>safeSpot(v,v.x,v.z)),'collision '+k+' '+m)
  check(bots.filter(v=>v.boss).length===(m===3&&k%2===0?1:0),'boss')
@@ -209,7 +210,7 @@ for(let k=1;k<=12;k++){
  for(let j=0;j<32;j++)pad(2)
  check(!panel&&playing,'hold failed');pad()}
 }
-check(arenas.size===6&&total===36,'maps')
+check(arenas.size===6&&bossMaps.size===6&&total===36,'maps')
 for(let j=0;j<4;j++){build.rig=j;gun=j;ammo[j]=cap[j];reserve=supply();cd=0;impulse=0;shoot();check(fired===j+1,'sound');pulse(3);pulse(8);check(impulse===3,'damage');loadGun();reload=span*.63;draw();reload=0}
 
 build=fresh();reset()
@@ -384,7 +385,7 @@ if(which===3){
  wave=1;stock();check(build.stock.some(i=>i>=29),'career upgrade')
  for(let j=0;j<6;j++){
   wave=2*j+1;bots=[];spawn();bots=[];stage=3;sendWave()
-  check(bossArena()===j&&bots[0].boss&&bots.some(v=>v.elite),'district encounter '+j)
+  check(bossArena()===[2,1,4,3,0,5][j]&&bots[0].boss&&bots.some(v=>v.elite),'district encounter '+j)
   let v=bots[0];v.special=.01;districtAttack(v,.02);draw()
   check(g.getError()===0,'district render '+j)
  }
