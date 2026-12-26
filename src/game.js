@@ -302,6 +302,88 @@ const armory=[
  ['RIVET',0,2,'4.51','134','Pierces three targets'],
  ['TESLA',2,4,'1.13','635','Arcs to a second target']]
 const allowed=[[0,2,1],[1,0,3],[2,3,0],[3,1,2],[0,1,3],[2,1,0]]
+// Transparent side profiles at native pixel scale, cached once per weapon.
+function weaponSprite(id){
+ const canvas=document.createElement('canvas')
+ canvas.width=148;canvas.height=48
+ const c=canvas.getContext('2d'),ink='#080d18',black='#202937',mid='#526477',silver='#acbdc8'
+ const paint=['#44746a','#96462b','#c88428','#ccd6dc','#c25520','#257589'][id]
+ const glow=['#60ffff','#ffb348','#ddff4d','#66eaff','#ffb528','#52fff9'][id]
+ function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ function plate(x,y,w,h,col){
+  rect(x-1,y,w+2,h,ink);rect(x,y-1,w,h+2,ink)
+  rect(x,y,w,h,col);rect(x,y,w,1,silver);rect(x,y+h-2,w,2,'#0006')
+  if(h>6){rect(x+1,y+2,1,h-5,'#ffffff47');rect(x+w-2,y+2,1,h-4,'#0005')}
+ }
+ function slope(x,y,w,h,dx,col){
+  for(let j=0;j<h;j++){
+   const u=x+Math.floor(j*dx/h)
+   rect(u-1,y+j,w+2,1,ink);rect(u,y+j,w,1,col);rect(u,y+j,1,1,silver)
+  }
+ }
+ function ribs(x,y,count,gap,h,col){for(let k=0;k<count;k++)rect(x+k*gap,y,2,h,col)}
+ function scope(x,y,w){
+  plate(x+5,y+6,w-10,6,black);plate(x,y+1,w,6,mid)
+  for(let i of [x,x+w-6])plate(i,y,6,9,black)
+  rect(x+w-1,y+1,2,6,glow);rect(x+6,y+3,w-12,1,glow)
+ }
+ const short=id===2||id===5,offset=short?17:0
+ c.translate(offset,0)
+ // Buttstock, grip, trigger guard and magazine.
+ if(!short){
+  slope(6,17,32,8,-2,black);slope(5,24,21,9,-2,id===1?paint:mid)
+  slope(4,16,4,19,-2,ink);rect(9,19,18,2,paint);rect(10,26,10,3,ink)
+  plate(28,18,15,6,mid)
+ }
+ const grip=short?27:43
+ plate(grip+3,27,17,8,black);rect(grip+7,28,11,5,ink);rect(grip+11,28,2,3,silver)
+ slope(grip,28,10,15,-5,black);slope(grip+2,30,6,10,-4,paint)
+ plate(grip-5,42,11,3,black)
+ if(id===0||id===3){slope(66,26,12,17,4,mid);slope(69,29,4,12,3,black);plate(69,41,15,3,black)}
+ if(id===0){
+  plate(79,17,53,7,mid);plate(124,15,15,11,black);ribs(127,17,3,4,6,mid)
+  plate(34,13,52,16,paint);plate(81,14,34,12,black);ribs(85,15,7,4,10,mid)
+  plate(45,10,59,3,black);ribs(46,9,15,4,2,mid);scope(48,2,18)
+  plate(56,17,20,5,black);rect(59,19,13,1,silver);ribs(39,19,3,4,4,glow)
+ }else if(id===1){
+  for(let y of [13,21]){
+   plate(53,y,80,7,mid);rect(62,y+2,64,1,silver)
+   for(let x of [76,80,84,111,125])plate(x,y-1,3,9,black)
+  }
+  plate(33,12,27,18,paint);plate(68,25,35,6,paint);ribs(71,26,8,4,4,ink)
+  for(let x of [36,43,50]){plate(x,14,5,12,'#be3326');rect(x,15,5,3,glow)}
+  rect(117,10,4,2,glow)
+ }else if(id===2){
+  plate(13,14,70,15,black);plate(8,9,69,11,paint);plate(74,13,24,7,mid)
+  plate(94,11,9,11,black);plate(56,22,14,15,black);plate(55,34,17,4,mid)
+  ribs(15,11,7,4,7,ink);rect(46,12,23,4,black);rect(48,13,13,1,silver)
+  ribs(15,22,5,4,4,glow);rect(18,5,5,4,mid);rect(69,5,4,4,mid)
+ }else if(id===3){
+  plate(70,16,72,9,black);plate(36,14,52,14,paint)
+  plate(79,13,49,4,mid);plate(79,24,49,4,mid);rect(85,19,54,3,glow)
+  plate(132,14,9,13,black);rect(135,15,2,10,glow);scope(43,3,35)
+  plate(56,1,8,4,mid);plate(46,18,29,6,black);ribs(51,19,6,4,3,mid)
+ }else{
+  const start=short?11:34
+  plate(start,12,64,19,black);plate(start+3,14,19,15,paint)
+  plate(start+18,29,13,5,mid)
+  if(short){
+   for(let y of [12,24]){plate(65,y,36,6,mid);rect(71,y+2,36,3,glow);plate(90,y-1,6,8,black)}
+   for(let k=0;k<17;k++)rect(88+k,20+Math.round(2*S(k*1.7)),2,2,glow)
+  }else{
+   plate(95,13,36,17,mid);plate(119,11,13,21,black);plate(131,16,10,11,mid)
+   rect(100,19,16,4,ink);rect(103,20,10,2,glow);plate(48,7,41,4,paint)
+   plate(60,30,24,10,black);ribs(64,32,4,5,5,paint)
+  }
+  for(let k=0;k<6;k++){
+   const x=start+24+k*7
+   plate(x,10,5,23,paint);rect(x+1,12,2,18,glow);rect(x+1,14,2,4,'#fff9c9')
+  }
+  rect(start+6,18,12,7,ink);rect(start+8,20,7,2,glow)
+ }
+ return canvas.toDataURL()
+}
+const weaponSprites=armory.map((_,id)=>weaponSprite(id))
 let setupStep=0,rolePick=0,picks=[]
 function loadoutOptions(){
  if(!setupStep)return [0,1,2,3,4,5]
@@ -341,7 +423,7 @@ function setupScreen(){
   }
   if(step===1){
    const [name,slot,need,dmg,rpm,desc]=armory[id]
-   return '<button aria-disabled="'+(level<need)+'" data-chosen="'+picks.includes(id)+'"><small>'+(level<need?'LOCKED • RANK '+need:picks.includes(id)?'✓ PRIMARY':picks.length&&armory[picks[0]][1]===slot?'REPLACE PRIMARY':picks.length?'ADD SECONDARY':'AVAILABLE')+'</small><strong>'+name+'</strong><span>'+desc+'</span><b>'+dmg+' DMG   /   '+Math.round(rpm*(rolePick===0?1.16:1))+' RPM   /   '+ammoTotal(id)+' AMMO</b></button>'
+   return '<button aria-disabled="'+(level<need)+'" data-chosen="'+picks.includes(id)+'"><small>'+(level<need?'LOCKED • RANK '+need:picks.includes(id)?'✓ PRIMARY':picks.length&&armory[picks[0]][1]===slot?'REPLACE PRIMARY':picks.length?'ADD SECONDARY':'AVAILABLE')+'</small><img class="gunSprite" alt="" src="'+weaponSprites[id]+'"><strong>'+name+'</strong><span>'+desc+'</span><b>'+dmg+' DMG   /   '+Math.round(rpm*(rolePick===0?1.16:1))+' RPM   /   '+ammoTotal(id)+' AMMO</b></button>'
   }
   return '<button style="--hot:'+who[6]+'"><img alt="" src="'+faces[rolePick].toDataURL()+'"><div><strong>'+who[0]+'</strong><span>'+who[4]+' • '+who[5]+'</span>'+picks.map((n,j)=>'<b>'+(j?'SECONDARY':'PRIMARY')+'   /   '+armory[n][0]+'   •   '+ammoTotal(n)+' rounds</b>').join('')+'<small>'+label('✕  DEPLOY')+'</small></div></button>'
  }).join('')
@@ -667,7 +749,7 @@ function sample(i,vol=1,pan=0,rate=1){
  function amplifier(){amp.gain.value=vol;p.pan.value=clamp(pan,-1,1);src.connect(amp).connect(p).connect(bus);src.start()}
 }
 let intensity=0,combat=0,fired=0,impulse=0,feedback=true,sent='idle',muted=false,beat=0
-function pulse(n){if(n===3&&playing&&hp>maxhp()*.3)taunt("pain");if(feedback&&n===3)recoilUntil=performance.now()+1320;combat=min(1,combat+(n===3?.72:n===7?.09:n===1?.18:.4));if(impulse!==3)impulse=n}
+function pulse(n){if(n===3&&playing&&hp>maxhp()*.3)taunt("pain");if(feedback&&n===3)recoilUntil=performance.now()+1320;combat=min(1,combat+(n===3?.72:n===6?.13:n===7?.09:n===1?.18:.4));if(impulse!==3)impulse=n}
 $('fx').onclick=()=>{feedback=!feedback;if(!feedback&&webMotor)try{webMotor.reset()}catch{}$('fx').textContent=label('△ FEEDBACK • ')+(feedback?'ON':'OFF')}
 function audioStart(){if(muted)return;
  if(!ac){ac=new AudioContext();loadClips()}
@@ -762,16 +844,22 @@ $('swapFace').onclick=()=>changePref(1)
 function motor(n){
  if(!webMotor||!feedback||!n||document.hidden||n!==3&&performance.now()<webHit)return
  if(n===3)webHit=performance.now()+1200
- let [duration,strongMagnitude,weakMagnitude]=({1:[53,.69,1],2:[390,1,.94],3:[1200,1,1],7:[70,.37,.88],8:[575,1,.49]})[n]||[140,.65,.55]
+ let [duration,strongMagnitude,weakMagnitude]=({1:[53,.69,1],2:[390,1,.94],3:[1200,1,1],5:[255,1,.62],6:[74,.21,1],7:[70,.37,.88],8:[575,1,.49]})[n]||[140,.65,.55]
  try{webMotor.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude}).catch(()=>{})}catch{}
 }
 let buffered=0,lastKey="",lastKeyTime=0,nativePad=null,lastSample=0
 function sony(id,axes,bits){
  return {id,mapping:'standard',axes,buttons:[1,2,0,3,4,5,6,7,8,9,10,11,12,13,14,15].map(i=>({pressed:!!(bits&(1<<i))}))}
 }
+function triggerProfile(){
+ if(!playing||document.hidden||!feedback||reload)return 0
+ if(!gun&&build.rivet)return 7
+ if(gun===2&&build.tesla)return 8
+ return gun===3&&cd>.22?6:gun===2&&pfire?5:gun+1
+}
 async function pollSony(){if(leaving)return
  try{
- let mode=playing&&!document.hidden&&feedback&&!reload?(gun===3&&cd>.22?6:gun===2&&pfire?5:gun+1):0,f=impulse,shot=fired;impulse=fired=0
+ let mode=triggerProfile(),f=impulse,shot=fired;impulse=fired=0
  if(webMotor)motor(f)
  let [a,status,pads]=await (await fetch('pad/'+mode+'/'+f+'/'+(muted||document.hidden||loss?0:playing?(ac?.state==='running'?3:2):1)+'/'+Number(feedback)+'/'+shot+'/'+(Math.round(playing?intensity*100:0)+(chatter?101:0))+'/'+padTarget,{cache:'no-store'})).json()
  deviceList=pads||[]
@@ -2052,10 +2140,12 @@ function shoot(){if(activeClock-lastShotAt>.23){action();lastShotAt=activeClock}
  const evoHits=new Set()
  const rivet=!gun&&build.rivet,tesla=gun===2&&build.tesla
  if(!gun)burstLeft=rivet?0:burstLeft?burstLeft-1:min(2,ammo[0]-1)
- let damage=[!burstLeft&&countMod(18)?3.36:1.92,1,slideLeft&&countMod(22)?1.68:.84,11][gun]*(gun!==1&&countMod(2)?.7:1)*(charge[gun]>0?2:1)*(1+.18*countMod(0))*(build.rig===3&&(aim||zoom)?1.4:1)*(rand()<.10*countMod(3)?2:1);charge[gun]=max(0,charge[gun]-1);kick=[.32,1,.16,1.22][gun];cd=[burstLeft?.064:countMod(19)?.255:.34,.78,.045,1.32][gun]/(1+.16*countMod(1));flash=.085;ammo[gun]--;fired=gun+1;pulse([1,2,7,8][gun]);sample([0,1,3,4][gun],1,.05,.985+rand()*.03)
+ let damage=[!burstLeft&&countMod(18)?3.36:1.92,1,slideLeft&&countMod(22)?1.68:.84,11][gun]*(gun!==1&&countMod(2)?.7:1)*(charge[gun]>0?2:1)*(1+.18*countMod(0))*(build.rig===3&&(aim||zoom)?1.4:1)*(rand()<.10*countMod(3)?2:1);charge[gun]=max(0,charge[gun]-1);kick=[.32,1,.16,1.22][gun];cd=[burstLeft?.064:countMod(19)?.255:.34,.78,.045,1.32][gun]/(1+.16*countMod(1));flash=.085;ammo[gun]--;fired=rivet?5:tesla?6:gun+1
+ pulse(rivet?5:tesla?6:[1,2,7,8][gun])
+ sample(rivet?240:tesla?241:[0,1,3,4][gun],1,.05,.985+rand()*.03)
  if(countMod(31)&&altitude>.5&&jumps)damage*=2
- if(rivet){damage*=2.35;cd*=1.32;kick=.73;note(230,.16,.115,'square',53)}
- if(tesla){damage*=1.34;cd*=2.1;kick=.1;note(1300,.085,.065,'triangle',310)}
+ if(rivet){damage*=2.35;cd*=1.32;kick=.73}
+ if(tesla){damage*=1.34;cd*=2.1;kick=.1}
  for(let i=0;i<(gun===1?12+3*countMod(2)+4*countMod(20):1+countMod(2));i++){
  let spread=throughScope()?.0007:[.005,countMod(21)&&(zoom||aim)?.121:.22,zoom||aim?.055:.123,.085][gun],pierced=new Set()
  let a=yaw+(rand()-.5)*spread,b=pitch+(rand()-.5)*spread

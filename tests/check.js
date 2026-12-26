@@ -2,6 +2,8 @@ document.currentScript.textContent='';let which=Number(location.hash.slice(1))||
 function check(ok,msg){if(!ok)throw Error(msg)}
 function pad(bits=0){controller(.016,sony('DualSense HID',[0,0,0,0],bits))}
 checkpoint=null;
+check(weaponSprites.length===6&&new Set(weaponSprites).size===6,'unique gun sprites')
+check(AUDIO[240]!==AUDIO[241]&&AUDIO[240]!==AUDIO[0]&&AUDIO[241]!==AUDIO[3],'unique shots')
 for(let rig=0;rig<4;rig++){
  const recent=[]
  for(let j=0;j<60;j++){
@@ -14,7 +16,7 @@ for(let rig=0;rig<4;rig++){
 check(navRows().flat().includes($('infinite')),'endless menu')
 careerView();check(!board.hidden&&document.querySelectorAll('.medals>div').length===10,'career screen');ranks()
 
-check(AUDIO.length===calls.length+5+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length+taunts.flat().length,'every call has audio')
+check(AUDIO.length===calls.length+7+radioLines.length+asides.length+fatalLines.length+fieldLines.length+replies.flat().length+taunts.flat().length,'every call has audio')
 check(radioPools[0].includes(59)&&fieldLines[19].includes('interns'),'interns restored')
 for(let r=0;r<6;r++)for(let k=0;k<10;k++)check(replies[r][k]&&AUDIO[replySample(r,k)],'class response')
 check(new Set(replies.flatMap((row,r)=>row.map((_,k)=>replySample(r,k)))).size===60,'unique reply samples')
@@ -371,9 +373,14 @@ if(which===3){
  setupBack();check(setupStep===1&&picks[0]===4,'preserve primary')
  choose(loadoutOptions().indexOf(3),false);choose(0,false)
  check(build.role===4&&maxhp()===120&&countMod(26)&&otherGun()===3,'vanguard perks')
- shoot();check(!burstLeft&&gunName(0)==='RIVET','rivet fire')
- career.kills=1000;showPanel('rig');choose(5,false);choose(loadoutOptions().indexOf(5),false);choose(loadoutOptions().indexOf(1),false);choose(0,false)
+ impulse=0;feedback=true;shoot();check(fired===5&&impulse===5&&triggerProfile()===7,'rivet feedback')
+ check(!burstLeft&&gunName(0)==='RIVET','rivet fire')
+ career.kills=1000;showPanel('rig');choose(5,false)
+ check(document.querySelectorAll('#cards img.gunSprite').length===loadoutOptions().length,'weapon previews')
+ choose(loadoutOptions().indexOf(5),false);choose(loadoutOptions().indexOf(1),false);choose(0,false)
  check(build.role===5&&gunName(2)==='TESLA'&&countMod(13)&&countMod(11),'saboteur')
+ impulse=0;shoot();check(fired===6&&impulse===6&&triggerProfile()===8,'tesla feedback')
+ feedback=false;check(triggerProfile()===0,'feedback disabled');feedback=true
  wave=1;stock();check(build.stock.some(i=>i>=29),'career upgrade')
  for(let j=0;j<6;j++){
   wave=2*j+1;bots=[];spawn();bots=[];stage=3;sendWave()

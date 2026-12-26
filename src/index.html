@@ -140,6 +140,13 @@
 #shop.setup.step2 #cards small{display:inline-block;background:#ffbc46;color:#14191c;padding:1vh 2vw}
 #shop.setup #inventory{color:#74ead7;font:700 min(1.4vw,2.45vh) monospace}
 #shop.setup #help{margin:1.4vh 0}
+#shop.setup.step1 #cards button{height:26vh;padding:.7vh 1vw;gap:.2vh;justify-content:space-evenly;background-image:linear-gradient(125deg,#1f3044,#101821)}
+#shop.setup.step1 #cards button.active{background:linear-gradient(120deg,#553620,#28202a)}
+#shop.setup.step1 #cards button[data-chosen=true]{background:linear-gradient(120deg,#154743,#142832)}
+#shop.setup.step1 #cards img.gunSprite{display:block;align-self:center;object-fit:contain;image-rendering:pixelated;width:98%;height:10.4vh;margin:0;filter:drop-shadow(0 3px 0 #050b13);background:none;border:none}
+#shop.setup.step1 #cards button[aria-disabled=true] img.gunSprite{filter:grayscale(1);opacity:.55}
+#shop.setup.step1 #cards strong{font-size:min(2.3vw,3.55vh);margin:0}
+#shop.setup.step1 #cards span,#shop.setup.step1 #cards b{margin:0}
 </style>
 <canvas id=view></canvas><canvas id=ui></canvas><div id=comms hidden></div><div hidden id=prize></div><div id=menu><small>SR   /   NIGHT SHIFT     +     OPERATIONS</small><h1 id=title>SCRAP <b>RUSH</b></h1><p id=desc>Campaign  /  12 rounds across 6 arenas<br>Endless  /  Survive escalating rounds with a separate save<br>△ / L1 cycle weapons　 •　 R1 reload　 •　 L2 aim</p><div id=mission><button id=resume hidden>✕ CONTINUE</button> <button id=start>NEW RUN  ❯</button><button hidden id=home>SAVE &amp; TITLE</button><span id=modeLinks><button id=infinite>ENDLESS ∞</button><button hidden id=returnInfinite>RESUME ∞</button></span></div><div id=record></div><div id=mainlinks><button id=career>CAREER</button><button id=rank>○ HIGH SCORES</button><button id=prefs>SETTINGS + CONTROLS</button><button id=fullscreen>FULLSCREEN</button><button id=exitGame>EXIT GAME</button></div>
 <div id=preferences hidden><aside id=diagram></aside><button id=sound>□ AUDIO • ON</button><button id=fx>△ FEEDBACK • ON</button><button id=test>R1 TEST DAMAGE</button><button id=gyro>GYRO ON</button><button id=layout>LABELS • AUTO</button><button id=swapFace>SWAP A/B + X/Y • OFF</button><button id=turnStyle>TURN • SMOOTH</button><button id=quality>DETAIL • HIGH</button><button style="grid-column:1/-1" id=done>○ BACK</button>

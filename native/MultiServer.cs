@@ -90,7 +90,7 @@ if(layout.Success){lock(gate){
  board="true";pad=true;}}
 var rank=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"scores/([0-9]{1,9},[0-9]{1,7},[0-9]{1,9},[A-Z0-9_-]{1,8})? HTTP/1[.]1$");
 if(rank.Success){board=Extras.Scores(rank.Groups[1].Value);pad=true;}
-var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-6])/([0123478])/([0-3])/([01])/([0-4])/([0-9]{1,3})/(-?[0-9]{1,9}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
+var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-8])/([0-8])/([0-3])/([01])/([0-6])/([0-9]{1,3})/(-?[0-9]{1,9}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
 int trigger=int.Parse(match.Groups[5].Value),audioMode=int.Parse(match.Groups[3].Value);
 int mix=int.Parse(match.Groups[6].Value);Extras.radio=mix>=101;Extras.heat=mix%101;Extras.Tick(audioMode,trigger<3?trigger:trigger+1);
 if(fx==3)Extras.Tick(audioMode,3);

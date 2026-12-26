@@ -30,6 +30,10 @@ Open Career to see ten local achievements and your rank. Earn 10 XP per kill, an
 
 Navigate with the D-pad or left stick and follow the displayed select and back buttons. Keyboard controls are arrows or WASD, Enter and Escape. Each run saves its own weapons. Vanguard and Saboteur have individual portraits, voices and dialogue histories. Career upgrades enter the draft after odd rounds.
 
+All six weapon cards include side-view pixel art. Rivet fires with a pneumatic slam, a heavy kick and a bolt-return tap. Tesla has an electrical snap and a short high-frequency pulse. Direct DualSense output adds distinct adaptive trigger profiles. XInput devices use standard rumble.
+
+![Gunner weapon selection](docs/weapons.png)
+
 ![Class selection at rank six](docs/classes.png)
 
 ### Districts

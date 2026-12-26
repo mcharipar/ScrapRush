@@ -31,7 +31,7 @@ class Voice {public int id,pos;}
 static List<Voice> voices=new List<Voice>();
 static bool started;
 public static volatile bool radio;static double duck=1;public static volatile int heat;static int mode,last,pos;static double volume,beat,lead,climax;
-static short[][] audio=new short[20][];
+static short[][] audio=new short[22][];
 static Playlist playlist;
 const int overlap=22050*3;
 static int current,incoming=-1,progress;
@@ -75,7 +75,7 @@ lock(voices){
  if(i==0&&mode==0)return;
  last=Environment.TickCount;
  if(mode!=i){voices.Clear();mode=i;}
- if(i==2&&f>0&&f<6){if(voices.Count>=12)voices.RemoveAt(0);voices.Add(new Voice{id=f+1});}
+ if(i==2&&f>0&&f<8){if(voices.Count>=12)voices.RemoveAt(0);voices.Add(new Voice{id=f>=6?f+14:f+1});}
  if(!started&&i!=0){started=true;Thread t=new Thread(Mix);t.IsBackground=true;t.Start();}
 }}
 static void Mix(){
@@ -83,7 +83,7 @@ static void Mix(){
  int hs=Marshal.SizeOf(typeof(Header)),frames=384;
  IntPtr[] headers=new IntPtr[3],blocks=new IntPtr[3];
  try{
- for(int i=1;i<=19;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
+ for(int i=1;i<=21;i++)using(var reader=new BinaryReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("s"+i))){
  reader.BaseStream.Position=44;byte[] raw=reader.ReadBytes((int)reader.BaseStream.Length-44);audio[i]=new short[raw.Length/2];Buffer.BlockCopy(raw,0,audio[i],0,raw.Length);}
  StartPlaylist();
  Format fmt=new Format{tag=1,ch=2,rate=22050,bytes=88200,align=4,bits=16};
