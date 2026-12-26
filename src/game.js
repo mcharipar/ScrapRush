@@ -1036,7 +1036,7 @@ function controller(dt,p=pickPad()){
  else if(tap(9))stop('PAUSED',true)
  else{
  mx=axis(0);my=-axis(1);zoom=b[6];if(!b[7])triggerReady=true;pfire=triggerReady&&b[7]
- if(tap(2))launchGrenade();if(tap(11))quickTurn(axis(2));if(!turnTime&&!tap(11)){yaw+=axis(2)*dt*(zoom?([.89,1.35,1.45,.5][gun]):3.35);pitch=clamp(pitch-axis(3)*dt*(zoom?([.72,1,1.1,.44][gun]):2.4),-1.25,1.25)
+ if(tap(2))launchGrenade();if(tap(11))quickTurn(axis(2));if(!turnTime&&!tap(11)){yaw+=axis(2)*dt*(zoom?([.89,1.35,1.45,.5][gun]??1):3.35);pitch=clamp(pitch-axis(3)*dt*(zoom?([.72,1,1.1,.44][gun]??.8):2.4),-1.25,1.25)
  applyMotion(dt,p)}if(tap(0))dashPress();if(tap(1))jump()
  if(tap(3)||tap(4))swap(otherGun())
  if(tap(5))loadGun()

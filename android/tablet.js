@@ -20,13 +20,21 @@ for(const [name,left,top,fn] of [
 touchDeck.onpointerdown=e=>{
  e.preventDefault()
  const b=e.target.closest('b'),x=e.clientX,y=e.clientY
- const mode=b?.onPress?'button':b?.id==='shoot'?'fire':x<W*.42?'move':'look'
+ if(editingTouch){
+  if(b){fingers.set(e.pointerId,{b,x:x-b.offsetLeft,y:y-b.offsetTop});if(e.isTrusted)touchDeck.setPointerCapture(e.pointerId)}
+  return
+ }
+ const mode=b?.id==='stick'?'move':b?.onPress?'button':b?.id==='shoot'?'fire':x<W*.42?'move':'look'
  fingers.set(e.pointerId,{mode,x,y,b,dx:0,dy:0})
  if(e.isTrusted)touchDeck.setPointerCapture(e.pointerId)
  b?.onPress?.()
 }
 touchDeck.onpointermove=e=>{
  const p=fingers.get(e.pointerId)
+ if(editingTouch&&p){
+  place(p.b,e.clientX-p.x,e.clientY-p.y)
+  return
+ }
  if(!p||!playing)return
  const dx=e.clientX-p.x,dy=e.clientY-p.y
  if(p.mode==='move'){
@@ -35,12 +43,30 @@ touchDeck.onpointermove=e=>{
  }else if(p.mode!=='button'){
   p.x=e.clientX;p.y=e.clientY
   if(turnTime)return
-  const speed=(scoped?1.55:4.8)/W
+  const speed=touchPrefs.speed*(scoped?1.55:4.8)/W
   yaw+=dx*speed;pitch=clamp(pitch-dy*speed,-1.25,1.25)
  }
 }
 touchDeck.onpointerup=touchDeck.onpointercancel=touchDeck.onlostpointercapture=e=>fingers.delete(e.pointerId)
 function touchFrame(){
+ if(!connected&&!playing&&menu.style.display!=='none'){
+  for(const id of ['resume','start','rank','done','fx','sound','test']){
+   const el=$(id),clean=el.textContent.replace(/^(?:[✕○△□]|L1|R1) +/,'')
+   if(clean!==el.textContent)el.textContent=clean
+  }
+  if($('title').querySelector('b')&&!$('desc').textContent.includes('Double-tap'))
+   $('desc').innerHTML='Campaign / 12 rounds across 6 arenas<br>Endless / Survive as long as you can<br>Double-tap Jump for air jump or Dash to slide.'
+ }
+ if(window.mobileController){pressedAndroid=0;syncButtons()}
+ if(impulse){
+  const n=impulse;impulse=0
+  if(feedback&&!document.hidden&&(n===3||performance.now()>webHit)){
+   if(n===3)webHit=performance.now()+620
+   if(window.AndroidFeedback)AndroidFeedback.pulse(n)
+   else {webHit=0;motor(n)}
+  }
+ }
+ if(editingTouch)return
  touchDeck.hidden=!playing||(connected&&!forceTouch)
  if(touchDeck.hidden){fingers.clear();scoped=false;return}
  zoom=zoom||scoped
@@ -54,6 +80,7 @@ function touchFrame(){
 }
 $('exitGame').onclick=()=>location.href='/exit'
 window.tabletBack=()=>{
+ if(editingTouch)return closeLayout(false)
  if(playing)stop('PAUSED',true)
  else dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape'}))
 }
@@ -72,14 +99,102 @@ function tabletMusic(){
  song.onended=tabletMusic
  song.start()
 }
-document.addEventListener('pointerdown',()=>{unlock();tabletMusic()},{once:true,capture:true})
+let startedMusic=false
+function startTabletAudio(){
+ unlock()
+ if(!startedMusic){startedMusic=true;tabletMusic()}
+}
+document.addEventListener('pointerdown',startTabletAudio,{once:true,capture:true})
 document.addEventListener('pointerdown',unlock,true)
 
 $('quality').textContent='DETAIL • FAST'
-let forceTouch=false
-$('fullscreen').textContent='TOUCH • AUTO'
-$('fullscreen').onclick=()=>{
- forceTouch=!forceTouch
- $('fullscreen').textContent=forceTouch?'TOUCH • ON':'TOUCH • AUTO'
+let heldAndroid=0,pressedAndroid=0
+function syncButtons(){
+ const pad=window.mobileController
+ pad.buttons=Array.from({length:16},(_,i)=>({pressed:!!((heldAndroid|pressedAndroid)&(1<<i))}))
 }
-
+window.androidPad=(index,id,held,edges,axes)=>{
+ if(index==null){
+  window.mobileController=null;heldAndroid=pressedAndroid=0
+  return
+ }
+ heldAndroid=held
+ if(editingTouch){
+  if(window.mobileController)syncButtons()
+  if(edges&2)closeLayout(false)
+  else if(edges&1)closeLayout(true)
+  return
+ }
+ if(!startedMusic||ac?.state==='suspended')startTabletAudio()
+ pressedAndroid|=edges
+ window.mobileController={id,index,mapping:'standard',axes}
+ syncButtons()
+}
+const controls=[...touchDeck.querySelectorAll('b')]
+const defaults={scale:1,alpha:1,speed:1,always:false,xy:controls.map(b=>[b.style.left,b.style.top])}
+let editingTouch=false,touchPrefs=defaults
+try{touchPrefs=JSON.parse(localStorage.srLayout)||defaults}catch{}
+let forceTouch=touchPrefs.always
+const bar=document.createElement('div')
+bar.id='layoutBar';bar.hidden=true
+bar.innerHTML=`<style>
+#menu,#shop{overflow-y:auto;overscroll-behavior:contain}
+#menu #mainlinks button,#menu #preferences button,#shop #actions button,#board button{min-height:48px!important;font-size:17px!important;padding:9px 14px!important}
+#menu #mainlinks{gap:9px;flex-wrap:wrap}
+#menu #pad{font-size:16px;max-width:63vw}
+#menu #title{font-size:min(12vh,9vw)}
+#menu #desc{font-size:18px;line-height:1.28}
+#layoutBar:not([hidden]){position:fixed;z-index:1000;inset:auto 0 0;display:flex;align-items:center;justify-content:space-evenly;background:#111923fa;padding:12px 4px;border-top:2px solid orange;font:bold 16px Arial}
+#layoutBar button{font:bold 16px Arial;min-height:48px;padding:10px;color:white;background:#374354;border:0;transform:none}
+#layoutBar #saveLayout{background:#ffba43;color:#201512}
+#layoutBar input{display:block;width:140px;height:32px;accent-color:orange}
+#touchDeck.edit{background:#101722ed}
+#touchDeck.edit:before{content:'DRAG BUTTONS TO MOVE';position:absolute;left:3%;top:4%;color:#ffc14e;font:bold 19px monospace;pointer-events:none}
+</style>
+<label>Size<input id="scale" type="range" min=".75" max="1.35" step=".05"></label>
+<label>Opacity<input id="alpha" type="range" min=".3" max="1" step=".05"></label>
+<label>Aim speed<input id="speed" type="range" min=".4" max="2" step=".05"></label>
+<button id="always"></button><button id="resetLayout">Reset</button><button id="cancelLayout">Cancel</button><button id="saveLayout">Save</button>`
+document.body.append(bar)
+function place(b,x,y){
+ const w=b.offsetWidth*Number($('scale').value)/2+2,h=b.offsetHeight*Number($('scale').value)/2+2
+ b.style.left=clamp(x,w,W-w)/W*100+'%'
+ b.style.top=clamp(y,h,Y-h-bar.offsetHeight)/Y*100+'%'
+}
+function previewTouch(){
+ for(const b of controls){
+  b.style.transform='translate(-50%,-50%) scale('+$('scale').value+')'
+  b.style.opacity=$('alpha').value
+  if(!touchDeck.hidden)place(b,b.offsetLeft,b.offsetTop)
+ }
+ $('always').textContent=forceTouch?'Touch always':'Touch auto'
+}
+function restoreLayout(data){
+ for(const key of ['scale','alpha','speed'])$(key).value=data[key]
+ forceTouch=data.always
+ controls.forEach((b,i)=>[b.style.left,b.style.top]=data.xy[i])
+ previewTouch()
+}
+function closeLayout(save){
+ if(save){
+  touchPrefs={scale:+$('scale').value,alpha:+$('alpha').value,speed:+$('speed').value,always:forceTouch,xy:controls.map(b=>[b.style.left,b.style.top])}
+  localStorage.srLayout=JSON.stringify(touchPrefs)
+ }
+ editingTouch=false;fingers.clear();bar.hidden=touchDeck.hidden=true
+ touchDeck.classList.remove('edit')
+ restoreLayout(touchPrefs);guardPad()
+}
+restoreLayout(touchPrefs)
+bar.oninput=previewTouch
+$('always').onclick=()=>{forceTouch=!forceTouch;previewTouch()}
+$('resetLayout').onclick=()=>restoreLayout(defaults)
+$('saveLayout').onclick=()=>closeLayout(true)
+$('cancelLayout').onclick=()=>closeLayout(false)
+$('fullscreen').textContent='TOUCH LAYOUT'
+$('fullscreen').onclick=()=>{
+ editingTouch=true;bar.hidden=touchDeck.hidden=false
+ touchDeck.classList.add('edit');restoreLayout(touchPrefs)
+}
+$('fx').addEventListener('click',()=>{if(!feedback)window.AndroidFeedback?.pulse(0)})
+removeEventListener('resize',screenLabel)
+document.removeEventListener('fullscreenchange',screenLabel)

@@ -1,17 +1,102 @@
 package com.mcharipar.scraprush;
 
 import android.webkit.*;
-import android.os.Bundle;
+import android.os.*;
+import android.view.*;
+import android.hardware.input.InputManager;
 import java.io.IOException;
 
 public class Game extends android.app.Activity {
     private WebView game;
     private static final String ROOT = "https://scrap.invalid/";
 
+    private final int[] codes = {96,97,99,100,102,103,104,105,109,108,106,107,19,20,21,22};
+    private int device=-1, keys, axes, edges;
+    private float lx,ly,rx,ry;
+    private boolean queued;
+    private Vibrator motor;
+    private final InputManager.InputDeviceListener listener = new InputManager.InputDeviceListener(){
+        public void onInputDeviceAdded(int id){}
+        public void onInputDeviceChanged(int id){}
+        public void onInputDeviceRemoved(int id){if(device==id) clearInput();}
+    };
+    private void clearInput(){
+        device=-1;
+        keys=axes=edges=0;
+        lx=ly=rx=ry=0;
+        if(motor!=null) motor.cancel();
+        game.evaluateJavascript("window.androidPad?.()",null);
+    }
+    private void select(InputDevice pad){
+        if(device!=pad.getId()){
+            clearInput();
+            device=pad.getId();
+        }
+        if(queued)return;
+        queued=true;
+        game.postOnAnimation(()->{
+            queued=false;
+            InputDevice d=InputDevice.getDevice(device);
+            if(d==null)return;
+            String name=d.getVendorId()==0x54c?"PlayStation":d.getVendorId()==0x57e?"Switch":
+                d.getVendorId()==0x2dc8?"8BitDo":d.getName();
+            game.evaluateJavascript("window.androidPad?.("+device+","+org.json.JSONObject.quote(name)+","+
+                (keys|axes)+","+edges+",["+lx+","+ly+","+rx+","+ry+"])",null);
+            edges=0;
+        });
+    }
+    public boolean dispatchKeyEvent(KeyEvent e){
+        InputDevice pad=e.getDevice();
+        if(pad!=null && (pad.supportsSource(InputDevice.SOURCE_GAMEPAD)||pad.supportsSource(InputDevice.SOURCE_JOYSTICK))){
+            for(int i=0;i<codes.length;i++)if(e.getKeyCode()==codes[i]){
+                select(pad);
+                int bit=1<<i;
+                if(e.getAction()==KeyEvent.ACTION_DOWN){keys|=bit;edges|=bit;}
+                else keys&=~bit;
+                return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+    public boolean dispatchGenericMotionEvent(MotionEvent e){
+        InputDevice pad=e.getDevice();
+        if(pad==null||!e.isFromSource(InputDevice.SOURCE_JOYSTICK))return super.dispatchGenericMotionEvent(e);
+        select(pad);
+        lx=e.getAxisValue(MotionEvent.AXIS_X);
+        ly=e.getAxisValue(MotionEvent.AXIS_Y);
+        boolean z=pad.getMotionRange(MotionEvent.AXIS_RZ)!=null;
+        rx=e.getAxisValue(z?MotionEvent.AXIS_Z:MotionEvent.AXIS_RX);
+        ry=e.getAxisValue(z?MotionEvent.AXIS_RZ:MotionEvent.AXIS_RY);
+        float x=e.getAxisValue(MotionEvent.AXIS_HAT_X), y=e.getAxisValue(MotionEvent.AXIS_HAT_Y);
+        axes=(x<-.5?16384:x>.5?32768:0)|(y<-.5?4096:y>.5?8192:0);
+        if(Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER),e.getAxisValue(MotionEvent.AXIS_BRAKE))>.22)axes|=64;
+        if(Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER),e.getAxisValue(MotionEvent.AXIS_GAS))>.22)axes|=128;
+        return true;
+    }
+    public class Feedback {
+        @JavascriptInterface public void pulse(int kind){
+            runOnUiThread(()->{
+                if(motor!=null)motor.cancel();
+                if(kind<1||kind>8||!hasWindowFocus())return;
+                InputDevice pad=InputDevice.getDevice(device);
+                motor=pad==null?null:pad.getVibrator();
+                if(motor==null||!motor.hasVibrator())motor=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+                if(motor==null||!motor.hasVibrator())return;
+                if(kind==3)motor.vibrate(VibrationEffect.createWaveform(
+                    new long[]{0,220,55,170,60,100},new int[]{0,255,0,245,0,180},-1));
+                else motor.vibrate(VibrationEffect.createOneShot(
+                    new long[]{0,45,205,0,80,145,22,62,290}[kind],
+                    new int[]{0,155,255,0,140,220,95,125,250}[kind]));
+            });
+        }
+    }
+
     public void onCreate(Bundle state) {
         super.onCreate(state);
         game = new WebView(this);
         game.setKeepScreenOn(true);
+        game.addJavascriptInterface(new Feedback(),"AndroidFeedback");
+        getSystemService(InputManager.class).registerInputDeviceListener(listener,null);
         WebSettings s = game.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -48,6 +133,7 @@ public class Game extends android.app.Activity {
     }
     protected void onPause() {
         game.evaluateJavascript("window.tabletPause?.()", null);
+        clearInput();
         game.onPause();
         super.onPause();
     }
@@ -56,6 +142,7 @@ public class Game extends android.app.Activity {
         game.onResume();
     }
     protected void onDestroy() {
+        getSystemService(InputManager.class).unregisterInputDeviceListener(listener);
         game.destroy();
         super.onDestroy();
     }

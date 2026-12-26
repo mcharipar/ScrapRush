@@ -26,10 +26,12 @@ tracks = ','.join("'"+base64.b64encode((root/'audio'/(n+'.wav')).read_bytes()).d
 for old,new in [
     ('<title>', '<meta name="viewport" content="width=1100,user-scalable=no"><title>'),
     ('];const clips=[]', ','+tracks+'];const clips=[]'),
+    ('let live=performance.now()', 'if(window.mobileController)pads=[window.mobileController];let live=performance.now()'),
+    ("lastDriver=q.rumble||webMotor?", "lastDriver=window.mobileController?'ANDROID':q.rumble||webMotor?"),
     ('detail=true','detail=false'), ('antialias:true','antialias:false'),
     ('if(mouse)cv.requestPointerLock()?.catch(()=>{})',''),
     ('Press a controller button to connect','Drag left to move • Drag right to aim • Hold FIRE and drag to shoot'),
-    ('prev=now;controller(dt)','prev=now;controller(dt);touchFrame()'),
+    ('prev=now;controller(dt)','prev=now;if(!editingTouch)controller(dt);touchFrame()'),
     ('\nrequestAnimationFrame(loop)\n','\n'+mobile+'\nrequestAnimationFrame(loop)\n')
 ]:
     assert old in page, old
