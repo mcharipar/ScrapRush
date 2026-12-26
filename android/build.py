@@ -43,7 +43,7 @@ with zipfile.ZipFile(work/'base.apk','a',zipfile.ZIP_DEFLATED) as z:
     z.write(work/'classes.dex','classes.dex')
     z.write(work/'game.html','assets/game.html')
 run(tools/'zipalign.exe','-f','4','base.apk','aligned.apk')
-private = Path(os.environ['LOCALAPPDATA'])/'ScrapRushBuild'
+private = Path.home()/'AppData/Local'/'ScrapRushBuild'
 private.mkdir(exist_ok=True)
 key, pw = private/'tablet.p12', private/'password'
 if not key.exists():
@@ -53,3 +53,4 @@ sign = [java,'-jar',tools/'lib/apksigner.jar']
 apk = out/'ScrapRush.apk'
 run(*sign,'sign','--ks',key,'--ks-pass','file:'+str(pw),'--out',apk,'aligned.apk')
 run(*sign,'verify','--verbose',apk)
+
