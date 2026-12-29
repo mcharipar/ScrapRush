@@ -14,6 +14,12 @@ static string checkpoint=Path.Combine(folder,"campaign.dat");
 static string Layouts(){
  lock(gate){
  var entries=new System.Collections.Generic.List<string>();
+ string tune=Path.Combine(folder,"tuning.txt");
+ if(File.Exists(tune)){
+  string[] v=File.ReadAllText(tune).Split('/');
+  if(v.Length==2&&System.Text.RegularExpressions.Regex.IsMatch(v[0]+"/"+v[1],"^[1-9][0-9]{1,2}/[1-9][0-9]{1,2}$"))
+   entries.Add("\"tuning\":{\"gain\":"+v[0]+",\"power\":"+v[1]+"}");
+ }
  for(int i=0;i<5;i++){
  string file=Path.Combine(folder,"pad"+i+".txt");
  if(!File.Exists(file))continue;
@@ -83,6 +89,8 @@ if(quit){board="true";pad=true;Direct.Effect(0,-1);Extras.Tick(0,0);}
 var write=System.Text.RegularExpressions.Regex.Match(req??"","^POST "+route+"save/([0-9]{1,16}) HTTP/1[.]1$");
 if(write.Success){board=Store(reader,long.Parse(write.Groups[1].Value));pad=true;}
 
+var tune=System.Text.RegularExpressions.Regex.Match(req,"^POST "+route+"tune/([1-9][0-9]{1,2}/[1-9][0-9]{1,2}) HTTP/1[.]1$");
+if(tune.Success){lock(gate){Directory.CreateDirectory(folder);File.WriteAllText(Path.Combine(folder,"tuning.txt"),tune.Groups[1].Value);}pad=true;}
 var layout=System.Text.RegularExpressions.Regex.Match(req,"^POST "+route+"layout/([0-4])/([0-4])/([01]) HTTP/1[.]1$");
 if(layout.Success){lock(gate){
  Directory.CreateDirectory(folder);
@@ -90,10 +98,11 @@ if(layout.Success){lock(gate){
  board="true";pad=true;}}
 var rank=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"scores/([0-9]{1,9},[0-9]{1,7},[0-9]{1,9},[A-Z0-9_-]{1,8})? HTTP/1[.]1$");
 if(rank.Success){board=Extras.Scores(rank.Groups[1].Value);pad=true;}
-var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-8])/([0-8])/([0-3])/([01])/([0-6])/([0-9]{1,3})/(-?[0-9]{1,9}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
+var match=System.Text.RegularExpressions.Regex.Match(req??"","^GET "+route+"pad/([0-8])/([0-8])/([0-3])/([01])/([0-6])/([0-9]{1,3})/(-?[0-9]{1,9})/([0-9]{1,3}) HTTP/1[.]1$");if(match.Success){pad=true;int fx=int.Parse(match.Groups[2].Value);
 int trigger=int.Parse(match.Groups[5].Value),audioMode=int.Parse(match.Groups[3].Value);
 int mix=int.Parse(match.Groups[6].Value);Extras.radio=mix>=101;Extras.heat=mix%101;Extras.Tick(audioMode,trigger<3?trigger:trigger+1);
 if(fx==3)Extras.Tick(audioMode,3);
+Direct.power=Math.Min(100,int.Parse(match.Groups[8].Value));
 int target=int.Parse(match.Groups[7].Value);
 if(target!=MultiPad.target){Direct.Effect(0,-1);MultiPad.target=target;}
 if(match.Groups[4].Value=="0"||target<0)fx=-1;

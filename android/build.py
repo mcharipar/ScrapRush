@@ -39,7 +39,7 @@ for old,new in [
 (work/'game.html').write_text(page,'utf8')
 Image.open(root/'src/scrap.ico').save(res/'icon.png')
 run(tools/'aapt.exe','package','-f','-M',src/'AndroidManifest.xml','-I',jar,'-S',res.parent,'-F','base.apk')
-run(jdk/'bin/javac.exe','--release','8','-classpath',jar,'-d',classes,src/'Game.java')
+run(jdk/'bin/javac.exe','-encoding','UTF-8','--release','8','-classpath',jar,'-d',classes,src/'Game.java')
 run(java,'-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--lib',jar,'--min-api','26','--output',work,*classes.rglob('*.class'))
 with zipfile.ZipFile(work/'base.apk','a',zipfile.ZIP_DEFLATED) as z:
     z.write(work/'classes.dex','classes.dex')

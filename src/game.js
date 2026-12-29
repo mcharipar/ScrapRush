@@ -24,6 +24,7 @@ function stepTurn(dt){
 $('turnStyle').onclick=()=>{smoothTurn=!smoothTurn;$('turnStyle').textContent=smoothTurn?'TURN • SMOOTH':'TURN • SNAP'}
 function applyMotion(dt,p){
  if(!zoom||!gyro||turnTime>0)return
+ dt*=tuning.gain/100
  if(p.motion){
   if(performance.now()-p.motion.time<120){
    const clean=v=>abs(v)<.018?0:v
@@ -866,6 +867,7 @@ function motor(n){
  if(!webMotor||!feedback||!n||document.hidden||n!==3&&performance.now()<webHit)return
  if(n===3)webHit=performance.now()+1200
  let [duration,strongMagnitude,weakMagnitude]=({1:[53,.69,1],2:[390,1,.94],3:[1200,1,1],5:[255,1,.62],6:[74,.21,1],7:[70,.37,.88],8:[575,1,.49]})[n]||[140,.65,.55]
+ strongMagnitude*=tuning.power/100;weakMagnitude*=tuning.power/100
  try{webMotor.playEffect('dual-rumble',{duration,strongMagnitude,weakMagnitude}).catch(()=>{})}catch{}
 }
 let buffered=0,lastKey="",lastKeyTime=0,nativePad=null,lastSample=0
@@ -882,7 +884,7 @@ async function pollSony(){if(leaving)return
  try{
  let mode=triggerProfile(),f=impulse,shot=fired;impulse=fired=0
  if(webMotor)motor(f)
- let [a,status,pads]=await (await fetch('pad/'+mode+'/'+f+'/'+(muted||document.hidden||loss?0:playing?(ac?.state==='running'?3:2):1)+'/'+Number(feedback)+'/'+shot+'/'+(Math.round(playing?intensity*100:0)+(chatter?101:0))+'/'+padTarget,{cache:'no-store'})).json()
+ let [a,status,pads]=await (await fetch('pad/'+mode+'/'+f+'/'+(muted||document.hidden||loss?0:playing?(ac?.state==='running'?3:2):1)+'/'+Number(feedback)+'/'+shot+'/'+(Math.round(playing?intensity*100:0)+(chatter?101:0))+'/'+padTarget+'/'+tuning.power,{cache:'no-store'})).json()
  deviceList=pads||[]
  sent=padTarget===0?status:'idle' 
  if(a?.length===11&&a[2]>=64){gx=.42*gx+.58*a[7];gy=.42*gy+.58*a[8];motionAt=performance.now()}
@@ -943,7 +945,46 @@ function pickPad(){
  for(let j of [0,2])[buttons[j],buttons[j+1]]=[buttons[j+1],buttons[j]]
  return {...q.pad,id:q.pad.id,axes:q.pad.axes,buttons}
 }
+const tuning={gain:100,power:100,motion:0,motor:0,lower:true,...profilePrefs.tuning}
+const deviceRoutes=['AUTO','TABLET','CONTROLLER']
+const tuneRows=[]
+let tuningOpen=false
+function tuneRow(...specs){
+ tuneRows.push(specs.map(([title,key,values])=>{
+  const b=document.createElement('button')
+  const refresh=()=>b.textContent=title+'  •  '+(key==='lower'?(tuning.lower?'ON':'OFF'):key==='motion'||key==='motor'?deviceRoutes[tuning[key]]:tuning[key]+'%')
+  b.onclick=()=>{
+   tuning[key]=values[(values.indexOf(tuning[key])+1)%values.length]
+   refresh()
+   profilePrefs.tuning=tuning
+   if(hosted)fetch('tune/'+tuning.gain+'/'+tuning.power,{method:'POST'}).catch(()=>{})
+   else localStorage.scrapPads=JSON.stringify(profilePrefs)
+   if(window.AndroidFeedback)configureAndroid()
+   if(key==='power'||key==='motor')$('test').click()
+  }
+  refresh();b.hidden=true;$('done').before(b);return b
+ }))
+}
+tuneRow(['GYRO SPEED','gain',[25,50,75,100,125,150,175,200,250,300]],['VIBRATION','power',[10,25,50,75,100]])
+if(window.AndroidFeedback){
+ tuneRow(['GYRO FROM','motion',[0,1,2]],['RUMBLE ON','motor',[0,1,2]])
+ tuneRow(['LOWER SCREEN','lower',[true,false]])
+}
+const tuneBtn=document.createElement('button')
+tuneBtn.textContent='MOTION + HAPTICS'
+$('done').style.gridColumn='auto'
+$('done').before(tuneBtn)
+function openTuning(on){
+ tuningOpen=on
+ for(const id of ['sound','fx','layout','swapFace','turnStyle','quality'])$(id).hidden=on
+ tuneBtn.hidden=on
+ for(const b of tuneRows.flat())b.hidden=!on
+ $('done').style.gridColumn=on?'1/-1':'auto'
+ navButton=null
+}
+tuneBtn.onclick=()=>{openTuning(true);if(connected)highlight(tuneRows[0][0])}
 function settingsView(state){
+ if(tuningOpen){openTuning(false);if(!state)return}
  settings=state;navButton=null;if(state)drawGuide()
  $('mainlinks').hidden=state;$('preferences').hidden=!state;$('record').hidden=state;$('start').parentElement.hidden=state
  $('title').style.display=state?'none':'';$('desc').style.display=state?'none':''
@@ -988,7 +1029,8 @@ $('fullscreen').onclick=async()=>{
 $('prefs').onclick=()=>settingsView(true)
 $('done').onclick=()=>settingsView(false)
 function navRows(){
- if(settings)return [['sound','fx'].map($),['test','gyro'].map($),['layout','swapFace'].map($),['turnStyle','quality'].map($),[$('done')]]
+ if(tuningOpen)return [[$('test'),$('gyro')],...tuneRows,[$('done')]]
+ if(settings)return [['sound','fx'].map($),['test','gyro'].map($),['layout','swapFace'].map($),['turnStyle','quality'].map($),[tuneBtn,$('done')]]
  if(!board.hidden)return [[$('back')]]
  if(panel)return [Array.from($('cards').children),Array.from($('actions').children)].filter(a=>a.length)
  return [[$('resume'),$('start'),$('home')].filter(btn=>!btn.hidden),...(!paused?[[$('infinite'),$('returnInfinite')].filter(b=>!b.hidden)]:[]),['career','rank','prefs'].map($),['fullscreen','exitGame'].map($)]

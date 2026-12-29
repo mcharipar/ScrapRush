@@ -40,6 +40,7 @@ static int Phase(int now){
 public static int MotorPhase(){
  lock(gate){int now=Environment.TickCount;return unchecked(now-heartbeat)<850?Phase(now):0;}
 }
+public static volatile int power=100;
 public static byte[] Motors(int f){
  var a=Report(false,0,f);return new byte[]{a[3],a[4]};
 }
@@ -50,6 +51,8 @@ if(wireless){a[0]=49;a[1]=(byte)((serial++&15)<<4);a[2]=16;}else a[0]=2;
 a[k]=(byte)(f==5?15:14);if(f!=5)a[k+38]=4;
 a[k+2]=(byte)(f==12?171:f==13?250:f==14?54:f==15?255:f==7?242:f==11?126:f==8?109:f==9?236:f==10?255:f==1?255:f==2?255:f==3?255:f==5?115:f==4?255:0);
 a[k+3]=(byte)(f==12?255:f==13?65:f==14?119:f==15?36:f==7?86:f==11?145:f==8?255:f==9?155:f==10?65:f==1?174:f==2?252:f==3?255:f==5?115:f==4?255:0);
+a[k+2]=(byte)(a[k+2]*power/100);
+a[k+3]=(byte)(a[k+3]*power/100);
 a[k+10]=a[k+21]=5;
 bool rivet=m==7,tesla=m==8;
 bool spray=m==5,bolt=m==6;

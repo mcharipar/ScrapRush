@@ -54,12 +54,18 @@ window.tabletMotion=(x,y,pad)=>{
  tabletSensor={x,y,time:motionAt,pad}
 }
 function touchFrame(dt){
+ updateMonitor()
  if(settings){
+  const guideNode=$('controllerGuide')
+  if(guideNode.innerHTML.includes('<br>'))guideNode.innerHTML=guideNode.innerHTML.split('<br>')[0]
   const source=tabletSensor&&performance.now()-tabletSensor.time<240?(tabletSensor.pad?'PAD':'TABLET'):'NO SIGNAL'
   $('gyro').textContent=gyro?'GYRO • '+source:'GYRO OFF'
-  if(window.rumbleRoute)$('padInfo').textContent='VIBRATION / '+window.rumbleRoute+'   •   '+(window.mobileController?.id||'Touch')
+  if(tuningOpen||window.rumbleRoute)$('padInfo').textContent='Vibration / '+(window.rumbleRoute||'Press Test Damage')+'   •   Lower screen / '+(window.lowerActive?'Active':tuning.lower?'Not detected':'Off')
  }
- if(playing&&connected&&tabletSensor)applyMotion(dt,{motion:tabletSensor})
+ if(playing&&tabletSensor){
+  if(scoped&&(!connected||forceTouch))zoom=true
+  applyMotion(dt,{motion:tabletSensor})
+ }
  if(!connected&&!playing&&menu.style.display!=='none'){
   for(const id of ['resume','start','rank','done','fx','sound','test']){
    const el=$(id),clean=el.textContent.replace(/^(?:[✕○△□]|L1|R1) +/,'')
@@ -81,7 +87,7 @@ function touchFrame(dt){
  touchDeck.hidden=!playing||(connected&&!forceTouch)
  if(touchDeck.hidden){fingers.clear();scoped=false;return}
  zoom=zoom||scoped
- if(!connected&&tabletSensor)applyMotion(dt,{motion:tabletSensor})
+
  for(const p of fingers.values()){
   if(p.mode==='move'){mx=p.dx;my=p.dy}
   if(p.mode==='fire')pfire=true
@@ -213,3 +219,29 @@ $('fullscreen').onclick=()=>{
 $('fx').addEventListener('click',()=>{if(!feedback)window.AndroidFeedback?.pulse(0)})
 removeEventListener('resize',screenLabel)
 document.removeEventListener('fullscreenchange',screenLabel)
+function configureAndroid(){
+ tabletSensor=null
+ window.rumbleRoute=''
+ window.AndroidFeedback?.configure(tuning.motion,tuning.motor,tuning.power,tuning.lower)
+}
+configureAndroid()
+let monitorTime=0
+function updateMonitor(){
+ if(!window.lowerActive||performance.now()<monitorTime)return
+ monitorTime=performance.now()+(playing?100:400)
+ const points=[]
+ if(playing)for(const bot of bots){
+  const a=bot.x-x,b=bot.z-z
+  points.push(Math.round(a*C(yaw)-b*S(yaw))|0,Math.round(-a*S(yaw)-b*C(yaw))|0)
+ }
+ AndroidFeedback.monitor(playing?'ROUND '+wave+'   /   WAVE '+stage:'SCRAP RUSH',
+  playing?'HP '+Math.ceil(hp)+'     '+bots.length+' HOSTILES':paused?'PAUSED':'FIELD MONITOR',
+  playing?gunName(gun)+'    '+ammo[gun]+' / '+reserve[gun]:'AWAITING DEPLOYMENT',
+  playing,!!build.usedGL,points.join(','))
+}
+window.lowerAction=i=>{
+ if(!playing||hp<=0)return
+ if(i===0)swap(otherGun())
+ if(i===1)loadGun()
+ if(i===2)launchGrenade()
+}

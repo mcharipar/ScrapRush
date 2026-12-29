@@ -4,6 +4,8 @@ import android.webkit.*;
 import android.os.*;
 import android.view.*;
 import android.hardware.*;
+import android.hardware.display.DisplayManager;
+import android.graphics.*;
 import android.hardware.input.InputManager;
 import java.io.IOException;
 
@@ -100,10 +102,10 @@ public class Game extends android.app.Activity {
     private void startMotion(InputDevice pad){
         if(sensors!=null)sensors.unregisterListener(listenerGyro);
         padGyro=false;
-        if(Build.VERSION.SDK_INT>=31 && pad!=null){
+        if(motionSource!=1 && Build.VERSION.SDK_INT>=31 && pad!=null){
             try {padGyro=motionFrom(pad.getSensorManager());}catch(RuntimeException ignored){}
         }
-        if(!padGyro)motionFrom(getSystemService(SensorManager.class));
+        if(!padGyro&&motionSource!=2)motionFrom(getSystemService(SensorManager.class));
     }
     private VibratorManager motors;
     private void cancelMotors(){
@@ -115,12 +117,14 @@ public class Game extends android.app.Activity {
         cancelMotors();
         if(kind<1||kind>8||!hasWindowFocus())return "OFF";
         InputDevice pad=InputDevice.getDevice(device);
+        int amp=Math.max(1,255*strength/100);
+        int duration=30+strength*70/100;
         VibrationEffect effect=kind==3?
-            VibrationEffect.createWaveform(new long[]{0,260,60,190,60,120},-1):
-            VibrationEffect.createOneShot(new long[]{0,70,235,0,90,160,38,85,310}[kind],255);
+            VibrationEffect.createWaveform(new long[]{0,260*duration/100,60,190*duration/100,60,120*duration/100},new int[]{0,amp,0,amp,0,amp},-1):
+            VibrationEffect.createOneShot(new long[]{0,70,235,0,90,160,38,85,310}[kind]*duration/100,amp);
         android.media.AudioAttributes attr=new android.media.AudioAttributes.Builder()
             .setUsage(android.media.AudioAttributes.USAGE_GAME).build();
-        if(pad!=null){
+        if(motorSource!=1&&pad!=null){
             if(Build.VERSION.SDK_INT>=31){
                 motors=pad.getVibratorManager();
                 if(motors.getVibratorIds().length>0){
@@ -134,12 +138,124 @@ public class Game extends android.app.Activity {
                 return "CONTROLLER";
             }
         }
+        if(motorSource==2)return "NO PAD MOTOR";
         motor=(Vibrator)getSystemService(VIBRATOR_SERVICE);
         if(motor==null||!motor.hasVibrator())return "NO MOTOR";
         motor.vibrate(effect,attr);
         return "TABLET";
     }
+    // Claim the built-in pad before the first stick motion on dual-screen handhelds.
+    private void findHandheldPad(){
+        if(!foreground||device!=-1||radar==null)return;
+        for(int id:InputDevice.getDeviceIds()){
+            InputDevice d=InputDevice.getDevice(id);
+            if(d!=null&&!d.isVirtual()&&d.supportsSource(InputDevice.SOURCE_GAMEPAD)
+                    &&d.supportsSource(InputDevice.SOURCE_JOYSTICK)){
+                select(d);
+                return;
+            }
+        }
+    }
+    private int motionSource, motorSource, strength=100;
+    private boolean lowerEnabled, foreground;
+    private android.app.Presentation panel;
+    private Radar radar;
+    private void closePanel(){
+        if(panel!=null)panel.dismiss();
+        panel=null;radar=null;
+        game.evaluateJavascript("window.lowerActive=false",null);
+    }
+    private void showPanel(){
+        if(!lowerEnabled||!foreground){closePanel();return;}
+        if(panel!=null&&panel.isShowing())return;
+        DisplayManager dm=getSystemService(DisplayManager.class);
+        for(Display d:dm.getDisplays()){
+            if(d.getDisplayId()==Display.DEFAULT_DISPLAY||d.getState()==Display.STATE_OFF)continue;
+            Display.Mode mode=d.getMode();
+            float ratio=(float)mode.getPhysicalWidth()/mode.getPhysicalHeight();
+            if(ratio<.72f||ratio>1.38f)continue;
+            try{
+                panel=new android.app.Presentation(this,d);
+                panel.getWindow().addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                radar=new Radar(panel.getContext());
+                panel.setContentView(radar);
+                panel.show();
+                findHandheldPad();
+                game.evaluateJavascript("window.lowerActive=true",null);
+                panel.getWindow().getDecorView().setSystemUiVisibility(5894);
+                return;
+            }catch(RuntimeException unavailable){closePanel();}
+        }
+    }
+    private final DisplayManager.DisplayListener displays=new DisplayManager.DisplayListener(){
+        public void onDisplayAdded(int id){showPanel();}
+        public void onDisplayRemoved(int id){if(panel!=null&&panel.getDisplay().getDisplayId()==id)closePanel();}
+        public void onDisplayChanged(int id){if(id!=0)showPanel();}
+    };
+    private class Radar extends View{
+        final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
+        String title="SCRAP RUSH",weapon="FIELD MONITOR",status="START A RUN";
+        boolean playing,spent;
+        int[] dots=new int[0];
+        Radar(android.content.Context context){
+            super(context);
+            brush.setTypeface(Typeface.DEFAULT_BOLD);
+            brush.setTextAlign(Paint.Align.CENTER);
+        }
+        void text(Canvas c,String s,float x,float y,int size,int color){
+            brush.setColor(color);brush.setTextSize(size);c.drawText(s,x,y,brush);
+        }
+        protected void onDraw(Canvas c){
+            c.drawColor(0xff09121b);
+            c.scale(getWidth()/600f,getHeight()/600f);
+            int gold=0xffffbb46,mint=0xff64e5d4,white=0xffedf4fa;
+            text(c,title,300,48,30,gold);
+            brush.setColor(0xff234451);brush.setStrokeWidth(3);brush.setStyle(Paint.Style.STROKE);
+            for(int r=50;r<=150;r+=50)c.drawCircle(300,222,r,brush);
+            c.drawLine(145,222,455,222,brush);c.drawLine(300,67,300,377,brush);
+            brush.setStyle(Paint.Style.FILL);
+            for(int i=0;i+1<dots.length;i+=2){
+                float a=dots[i],b=dots[i+1],k=150f/Math.max(32f,(float)Math.hypot(a,b));
+                brush.setColor(0xffff6247);c.drawCircle(300+a*k,222+b*k,8,brush);
+            }
+            text(c,"▲",300,230,27,mint);
+            text(c,status,300,410,30,white);
+            text(c,weapon,300,455,31,mint);
+            String[] labels={"SWAP","RELOAD",spent?"EMPTY":"GRENADE"};
+            for(int i=0;i<3;i++){
+                brush.setColor(0xff203546);
+                c.drawRoundRect(8+i*200,483,192+i*200,586,12,12,brush);
+                text(c,labels[i],100+i*200,545,28,playing&&!(spent&&i==2)?gold:0xff81919d);
+            }
+        }
+        public boolean onTouchEvent(MotionEvent event){
+            if(playing&&event.getAction()==MotionEvent.ACTION_DOWN&&event.getY()>getHeight()*.805)
+                game.evaluateJavascript("window.lowerAction?.("+(int)(3*event.getX()/getWidth())+")",null);
+            return true;
+        }
+    }
     public class Feedback {
+        @JavascriptInterface public void configure(int motion,int motor,int power,boolean lower){
+            runOnUiThread(()->{
+                motionSource=motion;motorSource=motor;strength=Math.max(1,Math.min(100,power));
+                lowerEnabled=lower;
+                if(foreground)startMotion(InputDevice.getDevice(device));
+                showPanel();
+                game.evaluateJavascript("window.lowerActive="+(panel!=null&&panel.isShowing()),null);
+            });
+        }
+        @JavascriptInterface public void monitor(String title,String status,String weapon,boolean playing,boolean spent,String points){
+            runOnUiThread(()->{
+                if(radar==null)return;
+                radar.title=title;radar.status=status;radar.weapon=weapon;radar.playing=playing;radar.spent=spent;
+                String[] data=points.split(",");
+                radar.dots=new int[data.length/2*2];
+                for(int i=0;i<radar.dots.length;i++)try{radar.dots[i]=Integer.parseInt(data[i]);}catch(NumberFormatException invalid){return;}
+                radar.invalidate();
+            });
+        }
+
         @JavascriptInterface public void pulse(int kind){
             runOnUiThread(()->{
                 String route;
@@ -177,6 +293,7 @@ public class Game extends android.app.Activity {
                 return new WebResourceResponse("text/plain", "UTF-8", null);
             }
         });
+        getSystemService(DisplayManager.class).registerDisplayListener(displays,null);
         setContentView(game);
         game.loadUrl(ROOT+"game.html");
     }
@@ -192,16 +309,18 @@ public class Game extends android.app.Activity {
         game.evaluateJavascript("window.tabletPause?.()", null);
         clearInput();
         if(sensors!=null)sensors.unregisterListener(listenerGyro);
-        game.onPause();
+        foreground=false;closePanel();game.onPause();
         super.onPause();
     }
     protected void onResume() {
         super.onResume();
-        game.onResume();
-        startMotion(null);
+        game.onResume();foreground=true;showPanel();
+        startMotion(InputDevice.getDevice(device));
+        findHandheldPad();
     }
     protected void onDestroy() {
         getSystemService(InputManager.class).unregisterInputDeviceListener(listener);
+        getSystemService(DisplayManager.class).unregisterDisplayListener(displays);
         game.destroy();
         super.onDestroy();
     }
