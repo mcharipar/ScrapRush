@@ -160,7 +160,7 @@ const bar=document.createElement('div')
 bar.id='layoutBar';bar.hidden=true
 bar.innerHTML=`<style>
 #menu,#shop{overflow-y:auto;overscroll-behavior:contain}
-#menu #mainlinks button,#menu #preferences button,#shop #actions button,#board button{min-height:48px!important;font-size:17px!important;padding:9px 14px!important}
+#menu #mainlinks button,#menu #preferences button,#shop #actions button,#board button{min-height:48px!important;font-size:clamp(13px,1.31vw,17px)!important;padding:9px 7px!important}
 #menu #mainlinks{gap:9px;flex-wrap:wrap}
 #menu #pad{font-size:16px;max-width:63vw}
 #menu #title{font-size:min(12vh,9vw)}

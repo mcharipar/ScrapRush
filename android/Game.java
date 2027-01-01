@@ -229,10 +229,14 @@ public class Game extends android.app.Activity {
                 return;
             }
             brush.setColor(0xff142533);c.drawRect(0,0,600,66,brush);
+            brush.setColor(gold);c.drawRect(0,0,6,66,brush);
+            brush.setColor(0xff152733);c.drawRoundRect(303,82,596,369,12,12,brush);
+            brush.setColor(0xff10212d);c.drawCircle(156,227,135,brush);
+            brush.setColor(0x3264e5d4);c.drawArc(21,92,291,362,-134,88,true,brush);
             fit(c,title,83,42,148,26,white);
             fit(c,info.optString("zone"),300,42,255,27,gold);
             fit(c,info.optString("timer"),515,42,148,25,mint);
-            brush.setColor(0xff234451);brush.setStrokeWidth(3);brush.setStyle(Paint.Style.STROKE);
+            brush.setColor(0xff38616b);brush.setStrokeWidth(2);brush.setStyle(Paint.Style.STROKE);
             for(int r=45;r<=135;r+=45)c.drawCircle(156,227,r,brush);
             c.drawLine(21,227,291,227,brush);c.drawLine(156,92,156,362,brush);
             float hit=(float)info.optDouble("hit",99);
@@ -243,7 +247,8 @@ public class Game extends android.app.Activity {
             brush.setStyle(Paint.Style.FILL);
             for(int i=0;i+1<dots.length;i+=2){
                 float a=dots[i],b=dots[i+1],k=132f/Math.max(32f,(float)Math.hypot(a,b));
-                brush.setColor(red);c.drawCircle(156+a*k,227+b*k,8,brush);
+                brush.setColor(0x40ff6440);c.drawCircle(156+a*k,227+b*k,13,brush);
+                brush.setColor(red);c.drawCircle(156+a*k,227+b*k,7,brush);
             }
             text(c,"▲",156,235,27,mint);
             double hp=info.optDouble("hp",0),boss=info.optDouble("boss",0);
@@ -276,6 +281,8 @@ public class Game extends android.app.Activity {
             for(int i=0;i<3;i++){
                 brush.setColor(0xff203546);
                 c.drawRoundRect(8+i*200,483,192+i*200,586,12,12,brush);
+                brush.setColor(spent&&i==2?0xff405369:mint);
+                c.drawRect(18+i*200,483,182+i*200,487,brush);
                 text(c,labels[i],100+i*200,545,28,spent&&i==2?0xff81919d:gold);
             }
         }

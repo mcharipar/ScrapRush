@@ -1139,6 +1139,7 @@ shader(g.FRAGMENT_SHADER,`precision highp float;
 varying vec3 world,norm,rgb;
 uniform sampler2D grit,shadowTex,monsters,metalMap,skyMap,wallMap;
 uniform vec4 flare;
+uniform vec4 plasma[2];
 uniform float finish,metalMapReady,skyMapReady,wallMapReady;
 vec3 panel(vec2 tile,vec2 p){
  return texture2D(metalMap,.5*(tile+.017+.966*clamp(p,0.,1.))).rgb;
@@ -1158,6 +1159,10 @@ void main(){
  glass+=vec3(.85,.9,1.)*.73*exp(-90.*dot(lens-vec2(-.18,.21),lens-vec2(-.18,.21)));
  glass+=vec3(.21,.35,.32)*exp(-45.*abs(lens.y+.48*lens.x-.21));
  gl_FragColor=vec4(glass*(1.-smoothstep(.36,.52,d)),1.);return;
+ }
+ if(light<-.5){
+  float r=length(localP.xz)*2.;
+  gl_FragColor=vec4(.018,.027,.046,.66*(1.-smoothstep(.06,1.,r)));return;
  }
  if(light>1.9){
  vec2 cell=clamp(vec2(.5-localP.x,.5-localP.y),.001,.999);
@@ -1196,6 +1201,10 @@ void main(){
  if(zone>.5)foundry=mix(foundry.bgr,foundry.ggg,.38)*(zone>1.5?vec3(.8,.42,1.1):vec3(.86,1.16,1.32));
  float fade=smoothstep(.0,.12,elevation)*smoothstep(.0,.045,min(az,1.-az));
  sky=mix(sky,foundry+sky*.13,skyMapReady*fade*.94);
+ // Backlit atmospheric dust around the sun and a bright solar disc.
+ vec3 sunColor=zone<.5?vec3(1.,.52,.18):zone<1.5?vec3(.72,.88,1.):vec3(.51,.29,.76);
+ sky+=sunColor*(.18*exp(-arc*3.4)+.32*exp(-arc*14.)+.7*(1.-smoothstep(.037,.041,arc)));
+ sky=mix(sky,horizon,.15*(1.-smoothstep(.0,.21,abs(ray.y))));
  gl_FragColor=vec4(sky,1.);return;
  }
  vec3 n=normalize(norm);vec2 uv=world.xz+world.y*vec2(.53,.91);
@@ -1210,6 +1219,18 @@ void main(){
  vec2 tile=finish<3.5?vec2(0.):finish<4.5?vec2(1.,0.):finish<5.5?vec2(0.,1.):vec2(1.);
  vec3 wall=texture2D(wallMap,.5*(tile+.5+plane*.991)).rgb;
  color=wall*(.97+.22*rgb)+wall*wall*.22;
+ // Inset utility bays, raised steel mullions and individual light strips.
+ vec2 facade=vec2(abs(n.x)>.6?world.z:world.x,world.y);
+ vec2 cell=fract(facade/vec2(3.6,3.05));
+ vec2 edgeDist=min(cell,1.-cell);
+ float rail=1.-smoothstep(.012,.028,min(edgeDist.x,edgeDist.y));
+ color=mix(color,vec3(.095,.124,.15)+rough*.095,rail*.86);
+ color*=.76+.24*smoothstep(.02,.10,min(edgeDist.x,edgeDist.y));
+ float bay=step(.075,cell.x)*step(cell.x,.925)*step(.66,cell.y)*step(cell.y,.81);
+ float lit=step(.36,fract(sin(dot(floor(facade/vec2(3.6,3.05)),vec2(17.13,33.71)))*735.6));
+ vec3 stripColor=zone<.5?vec3(1.,.49,.11):zone<1.5?vec3(.26,.74,1.):vec3(.25,1.,.87);
+ color=mix(color,vec3(.042,.067,.091)+stripColor*lit*(.38+.54*step(.745,cell.y)),bay*.9);
+ color+=stripColor*lit*.16*exp(-abs(cell.y-.73)*13.);
  }else if(finish>1.5){
  vec3 cargo=panel(vec2(1.,0.),plane+.5);
  color=cargo*(.37+rgb*1.32);
@@ -1309,7 +1330,14 @@ void main(){
  color=mix(color,vec3(.52,.56,.57),wear*smoothstep(.64,.94,scuff)*.38);
  color+=vec3(.61,.72,.85)*strip*(.07+.16*scuff);
  color+=vec3(.23,.145,.072)*clamp(bevel,0.,1.)*max(0.,refl.x);
- color*=.91+.14*scuff;
+ // Anisotropic brushed highlights and fine machined scoring.
+ vec3 brushed=texture2D(grit,brush*vec2(2.7,18.)).rgb;
+ float grooves=smoothstep(.42,.76,brushed.g);
+ float sheen=pow(max(0.,1.-abs(refl.y+.16+(grooves-.5)*.085)),22.);
+ color*=.86+.17*scuff+.095*grooves;
+ color+=vec3(.29,.39,.52)*sheen*(.19+.46*grooves);
+ color+=vec3(.34,.17,.055)*pow(max(0.,dot(refl,normalize(vec3(-.72,.48,.25)))),26.);
+ if(heldGun>.5)color+=bevel*vec3(.075,.13,.17);
  }
  color+=.007*(dither-.5);
  if(heldGun>.5&&light<.5){
@@ -1322,6 +1350,16 @@ void main(){
  vec3 delta=flare.xyz-world;
  float falloff=1./(1.+.43*dot(delta,delta));
  color+=vec3(1.,.37,.075)*flare.w*falloff*(.27+max(0.,dot(n,normalize(delta))));
+ }
+ // Short-range light pools follow the two closest rounds.
+ if(heldGun<.5&&light<.5){
+  for(int i=0;i<2;i++){
+   vec3 L=plasma[i].xyz-world;
+   float r2=dot(L,L);
+   float fall=pow(max(0.,1.-r2*.047),2.)/(1.+r2*.38);
+   vec3 tint=plasma[i].w>1.5?vec3(.97,.08,.61):vec3(1.,.29,.04);
+   color+=tint*step(.5,plasma[i].w)*fall*(.12+.78*max(dot(n,L*inversesqrt(.01+r2)),0.));
+  }
  }
  // Separate metal silhouettes from the background with a cool sky rim.
  if(light<.5&&armor>.5){
@@ -1444,6 +1482,10 @@ function rimMesh(radius){
  surfaces.push([start,data.length/6-start])
 }
 rimMesh(.066);rimMesh(.026)
+// 16: swept brow. 17: flared pauldrons. 18: stepped receiver with a fluted spine.
+surface([[-.5,.01,.01,.17],[-.43,.29,.32,.15],[-.22,.49,.49,.08],[.03,.5,.5,.07],[.18,.46,.47,.04],[.41,.32,.36,-.09],[.5,.04,.08,-.18]],.52)
+surface([[-.5,.01,.01,0],[-.46,.44,.36,0],[-.41,.49,.46,0],[-.28,.475,.42,0],[-.22,.5,.49,0],[.17,.44,.48,-.02],[.43,.31,.36,-.04],[.5,.08,.09,-.1]],.57)
+longitudinal([[-.5,.002],[-.496,.349,.366],[-.47,.435,.448],[-.38,.5,.5],[-.34,.47,.475],[.13,.47,.48],[.16,.5,.5],[.21,.5,.5],[.44,.4,.42],[.5,.001]],.31)
 function bone(p,q,w,d,col,mesh=6,lit=0){
  let [i,j,k]=q.map((t,e)=>t-p[e]),len=H(i,j,k)||.001,f=H(i,k)
  i/=len;j/=len;k/=len
@@ -1508,6 +1550,21 @@ function monsterAtlas(){
 }
 monsterAtlas()
 const impactLoc=g.getUniformLocation(pg,'flare')
+const plasmaLoc=g.getUniformLocation(pg,'plasma[0]'),lightData=new Float32Array(8)
+function projectileLights(){
+ let first,second,d1=400,d2=400
+ if(playing)for(const q of shots){
+  const d=(q.x-x)**2+(q.z-z)**2
+  if(d<d1){second=first;d2=d1;first=q;d1=d}
+  else if(d<d2){second=q;d2=d}
+ }
+ lightData.fill(0)
+ for(let i=0;i<2;i++){
+  const q=i?second:first
+  if(q){lightData[4*i]=q.x;lightData[4*i+1]=q.y;lightData[4*i+2]=q.z;lightData[4*i+3]=q.heavy?2:1}
+ }
+ g.uniform4fv(plasmaLoc,lightData)
+}
 const finish=g.getUniformLocation(pg,'finish')
 function sceneArt(unit,name,src,h){
  const tex=g.createTexture(),image=new Image()
@@ -2506,6 +2563,7 @@ function makeOptics(){
 }
 const optics=makeOptics()
 function draw(){
+ projectileLights()
  g.uniform1f(zoneLoc,sector);g.uniform1f(heldLoc,0);g.uniform1f(flareLoc,playing?max(0,flash)*9:0)
  g.activeTexture(g.TEXTURE1);g.bindTexture(g.TEXTURE_2D,tex)
  g.bindFramebuffer(g.FRAMEBUFFER,shadowMap);g.viewport(0,0,size,size);g.clearColor(1,1,1,1);g.uniform1f(depthLoc,1)
@@ -2515,6 +2573,19 @@ function draw(){
  if(detail)optics()
 }
 function skyline(t){
+ // Power cables between isolated pylons, using a shallow parabolic sag.
+ for(let i=0;i<3;i++){
+  const angle=(i*2+arena*.31),dx=C(angle),dz=S(angle)
+  const anchor=(s,h)=>[dx*32-dz*s,h,dz*32+dx*s]
+  const high=12+(arena+i)%3*2
+  for(const s of [-10,10]){
+   const [a,b,d]=anchor(s,high)
+   box(a,b*.5,d,.46,b,.46,0x26313a,0,0,10)
+   box(a,b,d,1.55,.31,1.55,0x383e4a)
+   box(a,b+.35,d,.24,.42,.24,S(t*3+i)>0?0xff2915:0x8b2b17,0,1,10)
+  }
+  for(let j=-5;j<5;j++)bone(anchor(2*j,high-2.1+j*j*.084),anchor(2*j+2,high-2.1+(j+1)**2*.084),.07,.07,0x131928,0)
+ }
  // Outside the playable boundary. Each district has its own silhouette.
  for(let side of [-1,1]){
   if(arena===0){
@@ -2888,7 +2959,17 @@ for(let [a,b,w,d,h] of decks){
  for(let j=-2;j<=2;j++)box(a+j*.31,6.21,sign*24.81,.23,1.27,.045,sector===2?0x82dfff:0xffdc94,0,1)
  }
 
- g.uniform1f(armor,1);for(let v of playing||paused?bots:[{x:3.83,z:-10.3,y:1,r:0,boss:true,cd:0}]){let a=Math.atan2(x-v.x,z-v.z),X=v.x,Z=v.z,y=v.y
+ const visibleBots=playing||paused?bots:[{x:3.83,z:-10.3,y:1,r:0,boss:true,cd:0}]
+ if(!depth){
+  g.enable(g.BLEND);g.blendFuncSeparate(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA,g.ONE,g.ONE_MINUS_SRC_ALPHA);g.depthMask(false)
+  for(const v of visibleBots){
+   const d=v.boss?4.6:v.scout?2.1:v.kind==='hound'?1.95:1.63
+   const ground=v.scout?support(v.x,v.z,v.y):v.base||0
+   box(v.x,ground+.046,v.z,d,.003,d,0,0,-1)
+  }
+  g.depthMask(true);g.disable(g.BLEND)
+ }
+ g.uniform1f(armor,1);for(let v of visibleBots){let a=Math.atan2(x-v.x,z-v.z),X=v.x,Z=v.z,y=v.y
  if(!playing&&!paused)a+=.33*S(clock*.53)
  let base=(v.base||0)+(v.air||0),scale=v.boss?1.64:v.kind==="sniper"?1.07:1
  if(!depth&&playing&&v.cd<.36&&v.cd>0){
@@ -2930,6 +3011,12 @@ for(let [a,b,w,d,h] of decks){
  part(0,h+.29,.77,.47,.43,.62,metal,0,7)
  part(0,h+.25,.99,.32,.24,.37,plate,0,8)
  part(0,h+.37,.87,.5,.27,.54,plate,0,12)
+ part(0,h+.42,.805,.53,.25,.68,plate,0,16)
+ for(let side of [-1,1]){
+  part(side*.29,h+.135,.39,.28,.36,.54,plate,0,17)
+  limb([side*.26,h+.35,.8],[side*.45,h+.43,.37],.08,.12,trim,8)
+  limb([side*.127,h+.23,1.106],[side*.163,h-.012,1.24],.052,.057,0xffcb8c,8)
+ }
  let bite=v.leap?.13:.055+.028*S(clock*10)
  part(0,h+.155-bite,1.003,.297,.107,.48,metal,0,12)
  for(let side of [-1,1]){
@@ -2959,6 +3046,14 @@ for(let [a,b,w,d,h] of decks){
  if(medic&&v.target&&v.heal>3&&!depth)bone([X,y,Z],v.target,.08,.08,0x44ffaa,1,1)
  if(v.scout){
  let bank=.12*S(clock*3+v.r)
+ for(let side of [-1,1]){
+  const tip=side*(medic?1.52:1.4)
+  limb([side*.39,y+.26,-.21],[tip,y+.5+bank,-.76],.18,.36,shell,8)
+  part(tip,y+.49+bank,-.76,.09,.07,.22,eye,1,12)
+  part(side*.47,y-.21,.3,.26,.29,.68,metal,0,18)
+  part(side*.47,y-.21,.64,.154,.154,.06,eye,1,13)
+  if(medic)part(side*.46,y+.27,.32,.1,.54,.1,0x66ffcd,1,10)
+ }
  for(let side of [-1,1]){
  let center=[side*.91,y+.32,0]
  for(let blade=0;blade<4;blade++){
@@ -3011,7 +3106,13 @@ for(let [a,b,w,d,h] of decks){
  if(districtID===0){
   for(let side of [-1,1]){
    part(side*.69,.58,.7,.75,.81,.54,0xf07821,0,8)
-   for(let i=0;i<4;i++)limb([side*(.38+i*.19),.77,.89],[side*(.38+i*.19),.12,1.18],.15,.16,0xe7ba62,8)
+   part(side*.665,.54,.944,.768,.41,.21,0x303b48,0,18)
+   for(let i=0;i<4;i++){
+    const tooth=side*(.38+i*.19)
+    limb([tooth,.74,.994],[tooth,.178,1.18],.168,.154,0x9a5929,9)
+    limb([tooth,.30,1.15],[tooth,.09,1.25],.151,.149,0x838f99,8)
+    part(tooth,.59,1.1,.07,.07,.051,trim,0,11)
+   }
   }
   if(v.mark&&!depth)bone([X,1,Z],[v.mark[0],.15,v.mark[1]],.07,.07,0xff3212,1,1)
  }else if(districtID===2){
@@ -3175,7 +3276,23 @@ for(let [a,b,w,d,h] of decks){
  }
  let nod=.025*S(clock*2+v.r)+.026*stride
  part(0,1.94+bob,.065,.506,.541,.528,metal,0,7)
- part(0,2.046+bob,.071,.566,.314,.56,shell,0,8)
+ part(0,2.067+bob,.072,.61,.33,.59,shell,0,16)
+ for(let side of [-1,1]){
+  const plate=sniper?0x57315c:v.elite?0xc17829:0x414f60
+  part(side*.55*bulk,1.646+bob,-.048,sniper?.32:.49,.43,.68,plate,0,17)
+  part(side*.566*bulk,1.58+bob,.242,.206,.077,.053,metal,0,9)
+  part(side*.566*bulk,1.58+bob,.277,.147,.027,.011,eye,1,9)
+  if(!depth&&H(X-x,Z-z)<13){
+   // Flexible cheek hoses and segmented breather.
+   const p=[side*.16,1.79+bob,.36],q=[side*.245,1.71+bob,.323]
+   limb(p,q,.046,.046,trim,10)
+   limb(q,[side*.30,1.65+bob,.21],.052,.049,metal,10)
+   part(side*.266,1.98+bob,.11,.115,.246,.214,trim,0,17)
+   for(let k=0;k<3;k++)part(side*.54*bulk,1.692+bob+k*.043,.257-k*.022,.139,.018,.051,metal,0,9)
+  }
+ }
+ part(0,1.796+bob,.359,.164,.17,.094,0x151e27,0,16)
+ for(let k=0;k<3;k++)part(0,1.764+bob+k*.038,.411,.122-.012*k,.014,.025,trim,0,9)
  part(0,1.96+bob,.264,.457,.186,.213,0x0a1119,0,12)
  part(0,1.78+bob,.29,.241,.19,.158,0x313942,0,6)
  for(let side of [-1,1]){
@@ -3231,7 +3348,10 @@ for(let [a,b,w,d,h] of decks){
  limb(knee,hip,.311*bulk,.33,shell);limb(ankle,knee,.246*bulk,.282,metal)
  part(...knee,.276,.231,.294,trim,0,7)
  part(side*.219,knee[1],knee[2]+.094,.227,.255,.178,shell,0,8)
- part(side*.217,.126+lift,l*.346+.057,.244,.248,.45,metal,0,7)
+ part(side*.217,.126+lift,l*.346+.057,.274,.248,.48,metal,0,17)
+ part(side*.217,.058+lift,l*.346+.091,.309,.098,.53,0x161c24,0,9)
+ part(side*.217,.156+lift,l*.346+.239,.282,.15,.21,shell,0,16)
+ part(side*.217,.323+lift*.7,l*.258+.19,.234,.304,.137,shell,0,17)
  part(side*.208,1.45+bob,.302,.15,.089,.029,metal,0,8)
  for(let n=0;n<3;n++)part(side*.2,1.428+bob+n*.021,.324,.101,.009,.021,trim,0,0)
  part(side*.206,1.922+bob,.078,.103,.224,.218,trim,0,7)
@@ -3300,7 +3420,7 @@ for(let [a,b,w,d,h] of decks){
  let black=0x101921,gray=0x556271,accent=charge[gun]?0xffc319:gun?0xff5e26:0x42e6ff
  if((!gun&&build.rivet)||(gun===2&&build.tesla)){
   const hot=gun?0x66faff:0xff7518
-  weapon(0,0,-.03,.235,.216,.69,black,4)
+  weapon(0,0,-.03,.235,.216,.69,black,18)
   weapon(0,0,-.342,.176,.175,.12,gray,3)
   for(let side of [-1,1]){
    weapon(side*.118,.052,.11,.064,.135,.87,gun?0x326284:0xa65220,4)
@@ -3315,7 +3435,7 @@ for(let [a,b,w,d,h] of decks){
   }
  }else if(!gun){
  weapon(0,0,.04,.205,.21,.81,black,4)
- weapon(0,.024,-.211,.219,.176,.53,0x35554e,4)
+ weapon(0,.024,-.211,.219,.176,.53,0x30534c,18)
  weapon(0,.087,-.265,.201,.054,.35,black,4)
  for(let side of [-1,1]){
  weapon(side*.11,.023,-.17,.048,.121,.211,gray,4)
@@ -3374,7 +3494,7 @@ for(let [a,b,w,d,h] of decks){
  if(anim)weapon(.41+out*.44,.032,-.045,.191,.18,.225,0x473d2a,1)
  weapon(-.09,-.085,.19,.17,.22,.24,0x473d2a,1)
  }else if(gun===3){
- weapon(0,0,.147,.28,.19,1.064,0xbcccd8,4)
+ weapon(0,0,.147,.28,.19,1.064,0xbcccd8,18)
  for(let side of [-1,1]){
  weapon(side*.149,.043,-.187,.093,.185,.489,0xe0e8f4,8)
  for(let k=0;k<4;k++)weapon(side*.149,.015+k*.027,-.429,.057,.013,.021,cd<k*.25?0x7cf7ff:0x403453,4,1)}
@@ -3405,7 +3525,7 @@ for(let [a,b,w,d,h] of decks){
  weapon(-.147,.251,-.186,.079,.104,.091,black,13)
  weapon(0,.383,-.16,.097,.07,.095,gray,10)
  }else{
- weapon(0,0,-.084,.325,.221,.42,0x453227,4)
+ weapon(0,0,-.084,.325,.221,.42,0x563227,18)
  weapon(0,-.012,-.227,.29,.168,.32,0x503126,4)
  weapon(0,.038,-.156,.34,.09,.07,black,4)
  for(let j=0;j<5;j++)weapon(0,-.043,-.244-j*.026,.297,.117,.01,0x261e18,4)
@@ -3427,6 +3547,24 @@ for(let [a,b,w,d,h] of decks){
  weapon(0,-.086,pump,.37,.147,.39,0x894020,4)
  for(let j=0;j<7;j++)weapon(0,-.084,pump-.16+j*.05,.38,.157,.024,black)
  weapon(-.163,-.08,pump,.19,.18,.28,0x443d38,1)
+ }
+ // Instrument panel fixed to the breech, animated with the weapon during reloads.
+ const rear=gun===3?-.25:-.306
+ const meterX=gun===3?-.139:-.107,meterY=gun===3?.19:.174
+ const gauge=(i,h,j,...args)=>weapon(i+meterX,h+meterY-.047,j,...args)
+ gauge(.021,-.026,rear+.059,.129,.149,.152,black,18)
+ const anodized=gun===1?0xb28140:gun===3?0xced7db:gun===2?0xb07b28:0x648989
+ const signal=ammo[gun]<=cap[gun]*.2?0xff4423:charge[gun]?0xffbe27:gun===2?0xbaff6d:0x59ebff
+ gauge(0,.047,rear,.176,.077,.038,anodized,18)
+ gauge(0,.047,rear-.021,.157,.055,.014,0x070e16,9)
+ for(let k=0;k<8;k++){
+  const lit=k<Math.ceil(8*ammo[gun]/cap[gun])
+  gauge((k-3.5)*.016,.047,rear-.03,.011,.029,.006,lit?signal:0x30414a,0,lit?1:0)
+ }
+ for(let side of [-1,1]){
+  const ix=side*.071
+  gauge(ix,.047,rear-.031,.012,.012,.006,0x9da2a6,11)
+  gauge(ix,.047,rear-.035,.006,.006,.002,black,11)
  }
  // Support glove: curled finger joints, palm, knuckle guards and a wrist cuff.
  let grip=[-.13,-.184,-.123,-.162][gun],travel=gun===1?-.19*bolt-.21*max(0,S((.78-cd)*7))*(cd>.31?1:0):0
@@ -3452,10 +3590,14 @@ for(let [a,b,w,d,h] of decks){
   if(flash>0){let glow=c.createRadialGradient(W*.60,Y*.64,1,W*.60,Y*.64,Y*.32);glow.addColorStop(0,'rgba(255,200,88,'+flash*8+')');glow.addColorStop(1,'transparent');c.fillStyle=glow;c.fillRect(0,0,W,Y)}
  function rect(a,b,w,h,col){c.fillStyle=col;c.fillRect(a,b,w,h)
  if(col==='#160f0efa'||col==='#1c1412ea'||col==='#35251ffc'){
- c.fillStyle='#a69277';c.fillRect(a,b,w,2);c.fillStyle='#594b41';c.fillRect(a,b+2,3,h-2);c.fillStyle='#241917';c.fillRect(a,b+h-3,w,3)
- for(let X of [a+5,a+w-7])for(let H of [b+6,b+h-7]){c.fillStyle='#87705e';c.fillRect(X,H,3,3)}
+ const fill=c.createLinearGradient(a,b,a+w,b+h)
+ fill.addColorStop(0,'#152733');fill.addColorStop(1,'#09131c')
+ c.fillStyle=fill;c.fillRect(a,b,w,h)
+ c.fillStyle='#415667';c.fillRect(a,b,w,1)
+ c.fillStyle=col==='#35251ffc'?'#61dcca':'#ffbc47';c.fillRect(a,b,4,h)
+ c.fillStyle='#405369';for(let i=0;i<3;i++)c.fillRect(a+w-9-i*5,b+5,2,6)
  }}
- function txt(s,a,b,n=19,col='white'){c.fillStyle=col;c.font='bold '+n+'px Impact, Arial Black, sans-serif';c.shadowColor='#0b0705';c.shadowOffsetY=2;c.fillText(s,a,b)}
+ function txt(s,a,b,n=19,col='white'){c.fillStyle=col;c.font='800 '+n+'px Arial, sans-serif';c.shadowColor='#060b10';c.shadowOffsetY=1;c.fillText(s,a,b,a===W-242||a===W-252?205:W)}
  if(red>0){c.strokeStyle='rgba(255,40,20,'+red+')';c.lineWidth=80;c.strokeRect(0,0,W,Y)}
  for(let j=0;j<75;j++){
  let X=(j*439+clock*(sector===1?26:58))%W,A=(j*237+clock*(sector===1?96:17))%Y
@@ -3517,7 +3659,7 @@ for(let [a,b,w,d,h] of decks){
  rect(260,24,152,53,'#1c1412ea');txt(stage<3?'NEXT WAVE':t?'TIME BONUS':'OVERTIME',270,44,14,mint)
  txt(stage===3?(t?'+'+t*20+' PTS':'CLEAR ALL'):t+' SEC',270,68,19,t<=5?'tomato':mint)
  rect(260,77,152*clockLeft/waveTime(),4,t<=5?'tomato':mint)}
- rect(24,24,227,70,'#1c1412ea');txt('ROUND '+wave+(build.endless?' / ∞':' / 12'),38,54,23,mint);txt('WAVE '+stage+'/3    •    '+bots.length+' LEFT',38,80,16)
+ rect(24,24,227,70,'#1c1412ea');txt('ROUND '+wave+(build.endless?' / ∞':' / 12'),38,54,21,mint);txt('WAVE '+stage+'/3    •    '+bots.length+' LEFT',38,80,16)
  rect(25,Y-80,224,55,'#160f0efa')
  c.imageSmoothingEnabled=false;c.drawImage(faces[roleId()],26,Y-88,73,62)
  txt('HEALTH',108,Y-63,12,'#edb581');txt(hp,107,Y-34,29,hp>30?mint:'tomato')
@@ -3537,11 +3679,17 @@ for(let [a,b,w,d,h] of decks){
  if(altitude>0&&!jumps)txt(altitude>4?'HIGH CATWALK':'HIGH GROUND',28,Y-116,15,'#73eeff');if(jumps)txt(jumps===1?'AIR JUMP READY':'DOUBLE JUMP',28,Y-116,15,'#73eeff')
  txt(label('□')+' / G   GRENADE   '+(build.usedGL?'SPENT':'1 / ROUND'),28,Y-143,15,build.usedGL?'#c1ac9b':'#ffcb4e')
  txt(slideLeft?'SLIDING':tapLeft?'TAP AGAIN TO SLIDE':dash>0?'DASH   '+dash.toFixed(1):'DASH READY',28,Y-93,15,mint)
- c.save();c.translate(W-100,98);rect(-72,-72,144,144,'#07152bcc');rect(-3,-3,6,6,mint);txt('▲',-6,-9,12,mint)
+ c.save();c.translate(W-100,98);c.beginPath();c.arc(0,0,73,0,Math.PI*2);c.clip()
+ rect(-74,-74,148,148,'#07151fe6')
+ c.lineWidth=1.5;c.strokeStyle='#49737e'
+ for(let r of [24,48,72]){c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()}
+ c.beginPath();c.moveTo(0,0);c.arc(0,0,72,-2.38,-.76);c.closePath();c.fillStyle='#68ecde23';c.fill()
+ txt('▲',-7,5,15,mint)
  c.save();c.rotate(-yaw)
  for(let [a,b,w,d,h] of decks)rect((a-x-w/2)*1.06,(z-b-d/2)*1.06,w*1.06,d*1.06,h>4?'#ffab46bb':'#38efe099')
  c.restore()
- for(let v of bots){let A=v.x-x,B=v.z-z;rect((A*C(yaw)-B*S(yaw))*1.06-3,-(A*S(yaw)+B*C(yaw))*1.06-3,7,7,'tomato')}c.restore()
+ for(let v of bots){let A=v.x-x,B=v.z-z;c.fillStyle=v.boss?'#ffbb37':v.kind==='medic'?'#51f4ab':'#ff6049'
+ c.beginPath();c.arc((A*C(yaw)-B*S(yaw))*1.06,-(A*S(yaw)+B*C(yaw))*1.06,v.boss?6:3.5,0,Math.PI*2);c.fill()}c.restore()
  c.save();c.translate(W/2,Y/2);if(hit>0)c.rotate(.785);if(!throughScope()||hit>0)for(let i=0;i<4;i++){c.rotate(Math.PI/2);rect(7,-1,10,2,hit>0?'tomato':'white')}
  c.textAlign='center'
  if(notice>0&&bots.length&&!bots.some(v=>v.boss))txt(districts[arena].route.toUpperCase()+'    •    '+districts[arena].name.toUpperCase(),0,-Y*.22,16,'#ffd884')
