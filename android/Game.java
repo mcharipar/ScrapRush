@@ -180,6 +180,7 @@ public class Game extends android.app.Activity {
                     WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 radar=new Radar(panel.getContext());
                 panel.setContentView(radar);
+                panel.setOnDismissListener(dialog->{if(panel==dialog)closePanel();});
                 panel.show();
                 findHandheldPad();
                 game.evaluateJavascript("window.lowerActive=true",null);
@@ -191,7 +192,9 @@ public class Game extends android.app.Activity {
     private final DisplayManager.DisplayListener displays=new DisplayManager.DisplayListener(){
         public void onDisplayAdded(int id){showPanel();}
         public void onDisplayRemoved(int id){if(panel!=null&&panel.getDisplay().getDisplayId()==id)closePanel();}
-        public void onDisplayChanged(int id){if(id!=0)showPanel();}
+        public void onDisplayChanged(int id){if(id==0)return;
+            if(panel!=null&&panel.getDisplay().getDisplayId()==id&&panel.getDisplay().getState()==Display.STATE_OFF)closePanel();
+            else showPanel();}
     };
     private class Radar extends View{
         final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -206,27 +209,74 @@ public class Game extends android.app.Activity {
         void text(Canvas c,String s,float x,float y,int size,int color){
             brush.setColor(color);brush.setTextSize(size);c.drawText(s,x,y,brush);
         }
+        org.json.JSONObject info=new org.json.JSONObject();
+        void bar(Canvas c,float x,float y,float w,double ratio,int color){
+            brush.setColor(0xff334456);c.drawRect(x,y,x+w,y+9,brush);
+            brush.setColor(color);c.drawRect(x,y,x+w*(float)Math.max(0,Math.min(1,ratio)),y+9,brush);
+        }
+        void fit(Canvas c,String s,float x,float y,float w,int size,int color){
+            brush.setTextSize(size);
+            text(c,s,x,y,(int)Math.min(size,size*w/Math.max(1,brush.measureText(s))),color);
+        }
         protected void onDraw(Canvas c){
-            c.drawColor(0xff09121b);
+            c.drawColor(0xff08121b);
             c.scale(getWidth()/600f,getHeight()/600f);
-            int gold=0xffffbb46,mint=0xff64e5d4,white=0xffedf4fa;
-            text(c,title,300,48,30,gold);
+            int gold=0xffffbb46,mint=0xff64e5d4,white=0xffedf4fa,red=0xffff6440;
+            if(!playing){
+                text(c,title,300,236,58,gold);
+                text(c,status,300,305,34,mint);
+                text(c,weapon,300,357,24,white);
+                return;
+            }
+            brush.setColor(0xff142533);c.drawRect(0,0,600,66,brush);
+            fit(c,title,83,42,148,26,white);
+            fit(c,info.optString("zone"),300,42,255,27,gold);
+            fit(c,info.optString("timer"),515,42,148,25,mint);
             brush.setColor(0xff234451);brush.setStrokeWidth(3);brush.setStyle(Paint.Style.STROKE);
-            for(int r=50;r<=150;r+=50)c.drawCircle(300,222,r,brush);
-            c.drawLine(145,222,455,222,brush);c.drawLine(300,67,300,377,brush);
+            for(int r=45;r<=135;r+=45)c.drawCircle(156,227,r,brush);
+            c.drawLine(21,227,291,227,brush);c.drawLine(156,92,156,362,brush);
+            float hit=(float)info.optDouble("hit",99);
+            if(hit<90){
+                brush.setColor(red);brush.setStrokeWidth(10);
+                c.drawArc(18,89,294,365,(float)Math.toDegrees(hit)-111,42,false,brush);
+            }
             brush.setStyle(Paint.Style.FILL);
             for(int i=0;i+1<dots.length;i+=2){
-                float a=dots[i],b=dots[i+1],k=150f/Math.max(32f,(float)Math.hypot(a,b));
-                brush.setColor(0xffff6247);c.drawCircle(300+a*k,222+b*k,8,brush);
+                float a=dots[i],b=dots[i+1],k=132f/Math.max(32f,(float)Math.hypot(a,b));
+                brush.setColor(red);c.drawCircle(156+a*k,227+b*k,8,brush);
             }
-            text(c,"▲",300,230,27,mint);
-            text(c,status,300,410,30,white);
-            text(c,weapon,300,455,31,mint);
+            text(c,"▲",156,235,27,mint);
+            double hp=info.optDouble("hp",0),boss=info.optDouble("boss",0);
+            fit(c,status,450,122,250,40,hp<=.3?red:white);
+            bar(c,320,138,260,hp,hp<=.3?red:mint);
+            fit(c,weapon,450,195,266,31,gold);
+            fit(c,info.optString("alt"),450,231,252,24,white);
+            fit(c,info.optString("dash"),450,277,252,25,mint);
+            fit(c,info.optString("chain"),450,312,252,23,white);
+            fit(c,info.optString("score"),450,351,252,26,gold);
+            String alert=info.optString("warning");
+            fit(c,alert.isEmpty()?info.optString("label"):alert,300,398,560,27,alert.isEmpty()?white:red);
+            if(boss>0)bar(c,26,406,548,boss,red);
+            double progress=info.optDouble("progress",-1);
+            if(progress>=0){
+                float center=(float)info.optDouble("sweet",-1);
+                brush.setColor(0xff31465a);c.drawRect(26,432,574,464,brush);
+                if(center>0){brush.setColor(gold);c.drawRect(26+548*center-43,432,26+548*center+43,464,brush);}
+                brush.setColor(white);float cursor=26+548*(float)progress;c.drawRect(cursor-4,426,cursor+4,470,brush);
+            }else{
+                String msg=info.optString("message");
+                if(msg.length()>44){
+                    int split=msg.lastIndexOf(' ',44);
+                    if(split<1)split=44;
+                    fit(c,msg.substring(0,split),300,441,558,21,mint);
+                    fit(c,msg.substring(split),300,466,558,21,mint);
+                }else fit(c,msg,300,455,558,25,mint);
+            }
             String[] labels={"SWAP","RELOAD",spent?"EMPTY":"GRENADE"};
             for(int i=0;i<3;i++){
                 brush.setColor(0xff203546);
                 c.drawRoundRect(8+i*200,483,192+i*200,586,12,12,brush);
-                text(c,labels[i],100+i*200,545,28,playing&&!(spent&&i==2)?gold:0xff81919d);
+                text(c,labels[i],100+i*200,545,28,spent&&i==2?0xff81919d:gold);
             }
         }
         public boolean onTouchEvent(MotionEvent event){
@@ -245,9 +295,10 @@ public class Game extends android.app.Activity {
                 game.evaluateJavascript("window.lowerActive="+(panel!=null&&panel.isShowing()),null);
             });
         }
-        @JavascriptInterface public void monitor(String title,String status,String weapon,boolean playing,boolean spent,String points){
+        @JavascriptInterface public void monitor(String title,String status,String weapon,boolean playing,boolean spent,String points,String dataJson){
             runOnUiThread(()->{
                 if(radar==null)return;
+                try{radar.info=new org.json.JSONObject(dataJson);}catch(org.json.JSONException bad){return;}
                 radar.title=title;radar.status=status;radar.weapon=weapon;radar.playing=playing;radar.spent=spent;
                 String[] data=points.split(",");
                 radar.dots=new int[data.length/2*2];

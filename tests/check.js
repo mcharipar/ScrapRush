@@ -198,6 +198,17 @@ for(let k=1;k<=12;k++){
  check(stage===m&&wave===k,'wave '+k+' '+m);arenas.add(arena);total++
  check(!blocked(x,z,.32)&&bots.every(v=>safeSpot(v,v.x,v.z)),'collision '+k+' '+m)
  check(bots.filter(v=>v.boss).length===(m===3&&k%2===0?1:0),'boss')
+ if(k===4){
+  check(bots.filter(v=>v.elite).length===1,'one furnace guard per wave')
+  if(m===1){
+   dash=0;hp=80;hitGrace=0
+   shots=Array.from({length:3},()=>({x,z,y:eyeHeight(),a:0,b:0,h:0,power:14}))
+   update(.016)
+   check(hp===66&&shots.length===0,'volley damage capped')
+  }
+  if(m===2)check(hp===78,'early clear repair')
+  if(m===3)check(bots.find(v=>v.boss).full===40,'round four boss')
+ }
  if(k===3&&m===2){reserve[2]=7;let geo=JSON.stringify([cover,decks]);storeState();playing=false;resumeRun(false);check(geo===JSON.stringify([cover,decks])&&reserve[2]===7&&stage===2&&wave===3,'restore')}
  if(k===12&&m===3)break
  bots=[];update(.02);delay=2.99;update(.02)

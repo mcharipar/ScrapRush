@@ -84,7 +84,7 @@ function touchFrame(dt){
   }
  }
  if(editingTouch)return
- touchDeck.hidden=!playing||(connected&&!forceTouch)
+ touchDeck.hidden=!playing||window.lowerActive||(connected&&!forceTouch)
  if(touchDeck.hidden){fingers.clear();scoped=false;return}
  zoom=zoom||scoped
 
@@ -226,18 +226,40 @@ function configureAndroid(){
 }
 configureAndroid()
 let monitorTime=0
+const lowerStyle=document.createElement('style')
+lowerStyle.textContent='body.dual #comms,body.dual #prize{visibility:hidden}'
+document.head.append(lowerStyle)
 function updateMonitor(){
+ document.body.classList.toggle('dual',!!window.lowerActive&&playing)
  if(!window.lowerActive||performance.now()<monitorTime)return
- monitorTime=performance.now()+(playing?100:400)
- const points=[]
+ monitorTime=performance.now()+(playing?(reload?32:90):300)
+ const blips=[]
  if(playing)for(const bot of bots){
   const a=bot.x-x,b=bot.z-z
-  points.push(Math.round(a*C(yaw)-b*S(yaw))|0,Math.round(-a*S(yaw)-b*C(yaw))|0)
+  blips.push(Math.round(a*C(yaw)-b*S(yaw))|0,Math.round(-a*S(yaw)-b*C(yaw))|0)
  }
- AndroidFeedback.monitor(playing?'ROUND '+wave+'   /   WAVE '+stage:'SCRAP RUSH',
-  playing?'HP '+Math.ceil(hp)+'     '+bots.length+' HOSTILES':paused?'PAUSED':'FIELD MONITOR',
-  playing?gunName(gun)+'    '+ammo[gun]+' / '+reserve[gun]:'AWAITING DEPLOYMENT',
-  playing,!!build.usedGL,points.join(','))
+ const info={}
+ if(playing){
+  const boss=bots.find(b=>b.boss),strike=boss?.strike,next=otherGun()
+  info.hp=hp/maxhp()
+  info.score=points+' PTS'
+  info.timer=!bots.length?(stage===3?'UPGRADE ':'NEXT ')+Math.ceil(3-delay):stage<3?'NEXT '+Math.ceil(clockLeft)+'s':clockLeft?'+'+Math.ceil(clockLeft)*20:'OVERTIME'
+  info.zone=maps[arena]
+  info.alt=gunName(next)+'  '+(ammo[next]+reserve[next])
+  info.dash=slideLeft?'SLIDE':dash>0?'DASH '+dash.toFixed(1):'DASH READY'
+  info.chain=chain>0&&combo>1?combo+'x CHAIN':jumps===1?'AIR JUMP':className()
+  info.boss=boss?boss.h/boss.full:0
+  info.label=boss?districtBoss[arena]:bots.length+' LEFT'
+  info.warning=strike?(H(x-strike.x,z-strike.z)<3.6?'MOVE!  ':'CLEAR  ')+strike.t.toFixed(1)+'s':boss?.ripple?'JUMP!':boss?.mark?'DODGE!':''
+  info.progress=reload?1-reload/span:-1
+  info.sweet=miss?-1:sweet[gun]
+  info.message=combatTime>0?combatMsg:tagTime>0?tag:charge[gun]?'DOUBLE DAMAGE  '+charge[gun]:!$('comms').hidden?$('comms').textContent:notice>0?districts[arena].route:''
+  info.hit=indicator>0?impactAngle-yaw:99
+ }
+ AndroidFeedback.monitor(playing?'R'+wave+'   /   W'+stage:'SCRAP RUSH',
+  playing?'HP '+Math.ceil(hp):paused?'PAUSED':'FIELD MONITOR',
+  playing?(dry()?'BACKUP':gunName(gun)+'  '+ammo[gun]+' / '+reserve[gun]):'AWAITING DEPLOYMENT',
+  playing,!!build.usedGL,blips.join(','),JSON.stringify(info))
 }
 window.lowerAction=i=>{
  if(!playing||hp<=0)return
